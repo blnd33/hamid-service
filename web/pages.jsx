@@ -1,7 +1,4 @@
-import {
-  Banknote, Bookmark, Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, Package, PackagePlus, PackageSearch, PackageX,
-  Layers, Pencil, Plus, Settings2, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Users, Warehouse,
-} from 'lucide-react';
+import { Banknote, Bookmark, Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutGrid, Lock, PackagePlus, PackageSearch, PackageX, Layers, Pencil, Plus, Settings2, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Warehouse } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useLoad, useSubmit } from './api.js';
@@ -10,7 +7,7 @@ import { POSITIONS } from '../locales/glass.js';
 import { ReservationList } from './customers.jsx';
 import { ProductDialog, ReserveDialog, ReturnDialog, StockDialog } from './forms.jsx';
 import { money, t } from './i18n.js';
-import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, carName, detailNames, pieces, useIsOwner, windowName } from './parts.jsx';
+import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, IconTile, Movements, ProductLine, ProductName, carName, detailNames, pieces, useIsOwner, windowName } from './parts.jsx';
 import { Photos } from './photos.jsx';
 import { BackupAlert } from './settings.jsx';
 import { notify } from './toasts.jsx';
@@ -25,16 +22,15 @@ export function Dashboard() {
   return (
     <>
       <h1>
-        <LayoutDashboard />
         {t('nav.dashboard')}
       </h1>
       {isOwner && <BackupAlert />}
       <ul className="stats">
-        <Stat icon={Boxes} label={t('stat.pieces')} value={s.pieces} to="/inventory" />
-        <Stat icon={Car} label={t('stat.windows')} value={s.products} to="/inventory" />
-        <Stat icon={ShoppingCart} label={t('stat.sold')} value={s.soldToday} to="/history" />
-        <Stat icon={TriangleAlert} label={t('stat.low')} value={s.low} to="/inventory?stock=low" alert="low" />
-        <Stat icon={PackageX} label={t('stock.out')} value={s.outOfStock.total} to="/inventory?stock=out" alert="out" />
+        <Stat icon={Boxes} color="teal" label={t('stat.pieces')} value={s.pieces} to="/inventory" />
+        <Stat icon={Car} color="blue" label={t('stat.windows')} value={s.products} to="/inventory" />
+        <Stat icon={ShoppingCart} color="green" label={t('stat.sold')} value={s.soldToday} to="/history" />
+        <Stat icon={TriangleAlert} color="orange" label={t('stat.low')} value={s.low} to="/inventory?stock=low" />
+        <Stat icon={PackageX} color="red" label={t('stock.out')} value={s.outOfStock.total} to="/inventory?stock=out" />
       </ul>
       {brands?.length > 0 && (
         <section>
@@ -57,15 +53,6 @@ export function Dashboard() {
           </ul>
         </section>
       )}
-      {sections && (
-        <section>
-          <h2>
-            <Warehouse />
-            {t('nav.sections')}
-          </h2>
-          <Racks sections={sections} />
-        </section>
-      )}
       <div className="columns">
         <section>
           <h2>
@@ -74,35 +61,46 @@ export function Dashboard() {
           </h2>
           {moves?.length ? <Movements items={moves} /> : <Empty icon={HistoryIcon}>{t('move.none')}</Empty>}
         </section>
-        <section>
-          <h2>
-            <PackageX />
-            {s.outOfStock.total ? t('home.outCount', { count: s.outOfStock.total }) : t('stock.out')}</h2>
-          {s.outOfStock.total ? (
-            <ul className="plain">
-              {s.outOfStock.items.map((p) => (
-                <li key={p.id}>
-                  <BrandLogo brand={p.brand} />
-                  <Link to={`/products/${p.id}`}>
-                    <ProductName product={p} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty icon={CircleCheck}>{t('home.allIn')}</Empty>
+        <div>
+          {sections && (
+            <section>
+              <h2>
+                <Warehouse />
+                {t('nav.sections')}
+              </h2>
+              <Racks sections={sections} />
+            </section>
           )}
-        </section>
+          <section>
+            <h2>
+              <PackageX />
+              {s.outOfStock.total ? t('home.outCount', { count: s.outOfStock.total }) : t('stock.out')}</h2>
+            {s.outOfStock.total ? (
+              <ul className="plain">
+                {s.outOfStock.items.map((p) => (
+                  <li key={p.id}>
+                    <BrandLogo brand={p.brand} />
+                    <Link to={`/products/${p.id}`}>
+                      <ProductName product={p} />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty icon={CircleCheck}>{t('home.allIn')}</Empty>
+            )}
+          </section>
+        </div>
       </div>
     </>
   );
 }
 
-function Stat({ icon: Icon, label, value, to, alert }) {
+function Stat({ icon, color, label, value, to }) {
   return (
-    <li className={value && alert ? `stat ${alert}` : 'stat'}>
+    <li className="stat">
       <Link to={to}>
-        <Icon />
+        <IconTile icon={icon} color={color} />
         <b>{value.toLocaleString('en')}</b>
         <span>{label}</span>
       </Link>
@@ -164,7 +162,7 @@ export function Inventory() {
     <>
       <header className="heading">
         <h1>
-          {brand ? <BrandLogo brand={brand} /> : <Package />}
+          {brand && <BrandLogo brand={brand} />}
           {q ? t('inventory.matches', { query: q }) : brand ? brandName(brand) : t('inventory.title')}
         </h1>
         <button className="primary" onClick={() => setAdding(true)}>
@@ -337,10 +335,11 @@ export function Product() {
           )}
         </dl>
       )}
-      <table className="stock">
-        <caption>
-          <Warehouse /> {t('product.stored')}
-        </caption>
+      <h2 id="stored">
+        <Warehouse />
+        {t('product.stored')}
+      </h2>
+      <table className="stock" aria-labelledby="stored">
         <thead>
           <tr>
             <th scope="col">{t('inventory.section')}</th>
@@ -431,7 +430,6 @@ export function History() {
   return (
     <>
       <h1>
-        <HistoryIcon />
         {t('product.history')}
       </h1>
       <ErrorNote>{error ?? more.error}</ErrorNote>
@@ -465,7 +463,6 @@ export function Sections({ isOwner }) {
     <>
       <header className="heading">
         <h1>
-          <Warehouse />
           {t('nav.sections')}
         </h1>
         {isOwner && (
@@ -529,7 +526,6 @@ export function Employees({ me }) {
     <>
       <header className="heading">
         <h1>
-          <Users />
           {t('nav.employees')}
         </h1>
         <button className="primary" onClick={() => setDialog({})}>

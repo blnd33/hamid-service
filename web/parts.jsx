@@ -27,6 +27,13 @@ export function BrandLogo({ brand }) {
   );
 }
 
+/** A white picture on a coloured square, for figures and menus. */
+export const IconTile = ({ icon: Icon, color }) => (
+  <span className={`tile ${color}`} aria-hidden="true">
+    <Icon />
+  </span>
+);
+
 export const Empty = ({ icon: Icon, children }) => (
   <div className="empty">
     <Icon />

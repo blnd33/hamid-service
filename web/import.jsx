@@ -1,4 +1,4 @@
-import { CircleCheck, Columns3, Download, FileSpreadsheet, FileUp, PackagePlus, SearchCheck } from 'lucide-react';
+import { CircleCheck, Columns3, Download, FileUp, PackagePlus, SearchCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { api, newRequestId, useSubmit } from './api.js';
@@ -65,7 +65,6 @@ export function Import() {
   return (
     <>
       <h1>
-        <FileSpreadsheet />
         {t('import.title')}
       </h1>
       <p className="intro">{t('import.intro')}</p>

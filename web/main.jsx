@@ -1,7 +1,7 @@
-import '@fontsource-variable/archivo/wdth.css';
-import '@fontsource-variable/noto-sans-arabic/wdth.css';
+import '@fontsource-variable/inter';
+import '@fontsource-variable/noto-sans-arabic';
 import './styles.css';
-import { Bookmark, Car, ChartColumn, Ellipsis, FileSpreadsheet, History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, Settings as SettingsIcon, Truck, User, UserRound, Users, Warehouse } from 'lucide-react';
+import { Bookmark, Car, ChartColumn, ChevronRight, Ellipsis, FileSpreadsheet, History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, Settings as SettingsIcon, Truck, User, UserRound, Users, Warehouse } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
@@ -14,7 +14,7 @@ import { Import } from './import.jsx';
 import { InstallButton } from './install.jsx';
 import { Orders } from './orders.jsx';
 import { Dashboard, Employees, History, Inventory, Product, Sections } from './pages.jsx';
-import { ErrorNote, GlassIcon, Me } from './parts.jsx';
+import { ErrorNote, GlassIcon, IconTile, Me } from './parts.jsx';
 import { Reports } from './reports.jsx';
 import { SignIn } from './signin.jsx';
 import { SearchBar } from './SearchBar.jsx';
@@ -37,28 +37,28 @@ const pagesFor = (isOwner) =>
     { to: '/', icon: LayoutDashboard, name: t('nav.dashboard'), onPhone: true },
     { to: '/inventory', icon: Package, name: t('nav.inventory'), onPhone: true },
     { to: '/customers', icon: UserRound, name: t('nav.customers'), onPhone: true },
-    { to: '/reservations', icon: Bookmark, name: t('nav.reservations') },
-    { to: '/orders', icon: Truck, name: t('nav.orders') },
-    { to: '/cars', icon: Car, name: t('nav.cars') },
-    { to: '/sections', icon: Warehouse, name: t('nav.sections') },
+    { to: '/reservations', icon: Bookmark, color: 'orange', name: t('nav.reservations') },
+    { to: '/orders', icon: Truck, color: 'blue', name: t('nav.orders') },
+    { to: '/cars', icon: Car, color: 'teal', name: t('nav.cars') },
+    { to: '/sections', icon: Warehouse, color: 'purple', name: t('nav.sections') },
     { to: '/history', icon: HistoryIcon, name: t('nav.history'), onPhone: true },
-    isOwner && { to: '/reports', icon: ChartColumn, name: t('nav.reports') },
-    isOwner && { to: '/employees', icon: Users, name: t('nav.employees') },
-    isOwner && { to: '/settings', icon: SettingsIcon, name: t('nav.settings') },
+    isOwner && { to: '/reports', icon: ChartColumn, color: 'green', name: t('nav.reports') },
+    isOwner && { to: '/employees', icon: Users, color: 'red', name: t('nav.employees') },
+    isOwner && { to: '/settings', icon: SettingsIcon, color: 'grey', name: t('nav.settings') },
   ].filter(Boolean);
 
 const More = ({ pages, isOwner }) => (
   <>
     <h1>
-      <Ellipsis />
       {t('nav.more')}
     </h1>
     <ul className="more">
-      {[...pages.filter((p) => !p.onPhone), ...(isOwner ? [{ to: '/import', icon: FileSpreadsheet, name: t('import.title') }] : [])].map(({ to, icon: Icon, name }) => (
+      {[...pages.filter((p) => !p.onPhone), ...(isOwner ? [{ to: '/import', icon: FileSpreadsheet, color: 'green', name: t('import.title') }] : [])].map(({ to, icon, color, name }) => (
         <li key={to}>
           <Link to={to}>
-            <Icon />
+            <IconTile icon={icon} color={color} />
             {name}
+            <ChevronRight className="turns" />
           </Link>
         </li>
       ))}
@@ -125,7 +125,9 @@ function App({ onLanguage }) {
     <div className="app">
       <aside className="side">
         <Link className="brand" to="/">
-          <GlassIcon position="front" />
+          <span className="app-mark">
+            <GlassIcon position="front" />
+          </span>
           <span>Hamid Service</span>
         </Link>
         <nav aria-label={t('nav.main')}>

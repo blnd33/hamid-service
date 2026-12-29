@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { useLoad } from './api.js';
 import { dateTime, dayText, money, t } from './i18n.js';
-import { Empty, ErrorNote, Field, ProductName } from './parts.jsx';
+import { Empty, ErrorNote, Field, IconTile, ProductName } from './parts.jsx';
 
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const RANGES = {
@@ -23,7 +23,6 @@ export function Reports() {
   return (
     <>
       <h1>
-        <ChartColumn />
         {t('nav.reports')}
       </h1>
       <div className="filters">
@@ -51,10 +50,10 @@ export function Reports() {
       {r && (
         <>
           <ul className="stats four">
-            <Figure icon={Banknote} label={t('report.sales')} value={money(r.totals.sales)} />
-            <Figure icon={TrendingUp} label={t('report.profit')} value={money(r.totals.profit)} />
-            <Figure icon={ShoppingCart} label={t('report.pieces')} value={r.totals.pieces.toLocaleString('en')} />
-            <Figure icon={Undo2} label={t('report.returned')} value={r.totals.returned.toLocaleString('en')} />
+            <Figure icon={Banknote} color="blue" label={t('report.sales')} value={money(r.totals.sales)} />
+            <Figure icon={TrendingUp} color="green" label={t('report.profit')} value={money(r.totals.profit)} />
+            <Figure icon={ShoppingCart} color="teal" label={t('report.pieces')} value={r.totals.pieces.toLocaleString('en')} />
+            <Figure icon={Undo2} color="purple" label={t('report.returned')} value={r.totals.returned.toLocaleString('en')} />
           </ul>
           {r.totals.withoutCost > 0 && <p className="quiet">{t('report.withoutCost', { count: r.totals.withoutCost })}</p>}
           <section>
@@ -132,8 +131,8 @@ export function Reports() {
               {t('report.inStock')}
             </h2>
             <ul className="stats two">
-              <Figure icon={Banknote} label={t('report.stockCost')} value={money(r.stock.cost)} />
-              <Figure icon={TrendingUp} label={t('report.stockPrice')} value={money(r.stock.price)} />
+              <Figure icon={Banknote} color="blue" label={t('report.stockCost')} value={money(r.stock.cost)} />
+              <Figure icon={TrendingUp} color="green" label={t('report.stockPrice')} value={money(r.stock.price)} />
             </ul>
           </section>
         </>
@@ -148,10 +147,10 @@ const ProductLink = ({ product }) => (
   </Link>
 );
 
-const Figure = ({ icon: Icon, label, value }) => (
+const Figure = ({ icon, color, label, value }) => (
   <li className="stat">
     <div>
-      <Icon />
+      <IconTile icon={icon} color={color} />
       <b>{value}</b>
       <span>{label}</span>
     </div>

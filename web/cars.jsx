@@ -165,7 +165,6 @@ export function Cars() {
     <>
       <header className="heading">
         <h1>
-          <Car />
           {t('nav.cars')}
         </h1>
       </header>

@@ -23,7 +23,6 @@ export function Customers() {
     <>
       <header className="heading">
         <h1>
-          <UserRound />
           {t('nav.customers')}
         </h1>
         <button className="primary" onClick={() => setAdding(true)}>
@@ -82,7 +81,6 @@ export function Customer() {
       <header className="heading">
         <div>
           <h1>
-            <UserRound />
             <bdi>{c.name}</bdi>
           </h1>
           <p>
@@ -302,7 +300,6 @@ export function Reservations() {
   return (
     <>
       <h1>
-        <Bookmark />
         {t('nav.reservations')}
       </h1>
       <ErrorNote>{error}</ErrorNote>

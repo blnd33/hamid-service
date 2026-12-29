@@ -38,7 +38,6 @@ export function Orders() {
     <>
       <header className="heading">
         <h1>
-          <Truck />
           {t('nav.orders')}
         </h1>
         {isOwner && (

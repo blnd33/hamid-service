@@ -1,4 +1,4 @@
-import { Banknote, CircleCheck, DatabaseBackup, Download, FileSpreadsheet, RefreshCw, Save, Settings as SettingsIcon, TriangleAlert, Usb } from 'lucide-react';
+import { Banknote, CircleCheck, DatabaseBackup, Download, FileSpreadsheet, RefreshCw, Save, TriangleAlert, Usb } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { CURRENCIES, LOCALES } from '../locales/index.js';
@@ -23,11 +23,10 @@ export function Settings({ currency, onChange }) {
   return (
     <>
       <h1>
-        <SettingsIcon />
         {t('nav.settings')}
       </h1>
       <ErrorNote>{error}</ErrorNote>
-      <section className="narrow">
+      <section className="card narrow">
         <Field icon={Banknote} label={t('settings.currency')} hint={t('settings.currencyHint')}>
           <select value={currency} onChange={choose}>
             <option value="">{t('settings.noCurrency')}</option>
@@ -40,7 +39,7 @@ export function Settings({ currency, onChange }) {
         </Field>
       </section>
       <Backups />
-      <section>
+      <section className="card narrow">
         <h2>
           <FileSpreadsheet />
           {t('import.title')}
@@ -82,7 +81,7 @@ function Backups() {
   if (!s) return <ErrorNote>{error}</ErrorNote>;
   const when = (time) => (time ? dateTime(time) : t('backup.never'));
   return (
-    <section className="narrow">
+    <section className="card narrow">
       <h2>
         <DatabaseBackup />
         {t('backup.title')}
