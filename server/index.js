@@ -6,7 +6,7 @@ import { createApp } from './app.js';
 import { openDb } from './db.js';
 
 const file = resolve(process.env.HAMID_DB ?? fileURLToPath(new URL('../data/stock.db', import.meta.url)));
-const port = Number(process.env.PORT ?? 4000);
+const port = Number(process.env.PORT ?? 4300);
 mkdirSync(dirname(file), { recursive: true });
 
 const server = createApp(openDb(file)).listen(port, (error) => {

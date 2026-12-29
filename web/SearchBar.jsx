@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLoad } from './api.js';
+import { t } from './i18n.js';
 import { ErrorNote, ProductLine } from './parts.jsx';
 
 /** The search on every page. Answers while typing; arrow keys and Enter open a result. */
@@ -67,12 +68,13 @@ export function SearchBar() {
         ref={input}
         type="search"
         role="combobox"
-        aria-label="Find a window"
+        aria-label={t('search.label')}
         aria-expanded={showing}
         aria-controls="search-results"
         aria-autocomplete="list"
         aria-activedescendant={showing && items[active] ? `result-${items[active].id}` : undefined}
-        placeholder="Toyota Camry 2020 rear, or a product code"
+        placeholder={t('search.placeholder')}
+        dir="auto"
         autoComplete="off"
         maxLength={200}
         value={text}
@@ -89,17 +91,17 @@ export function SearchBar() {
       {showing && (
         <div className="results">
           <ErrorNote>{error}</ErrorNote>
-          <ul id="search-results" role="listbox" aria-label="Matching windows">
+          <ul id="search-results" role="listbox" aria-label={t('search.results')}>
             {items.map((p, i) => (
               <li key={p.id} id={`result-${p.id}`} role="option" aria-selected={i === active} className="line" onClick={() => go(`/products/${p.id}`)}>
                 <ProductLine product={p} />
               </li>
             ))}
           </ul>
-          {upToDate && !error && data.total === 0 && <p className="empty">No window matches “{query}”. Try fewer words, like the model and year.</p>}
+          {upToDate && !error && data.total === 0 && <p className="empty">{t('search.none', { query })}</p>}
           {data && data.total > items.length && (
             <button type="button" className="all" onClick={showAll}>
-              Show all {data.total.toLocaleString()} matches
+              {t('search.all', { count: data.total })}
             </button>
           )}
         </div>

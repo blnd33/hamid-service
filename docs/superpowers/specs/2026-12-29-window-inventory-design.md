@@ -39,3 +39,11 @@ Total stock is always summed from `inventory_locations`; it is never stored.
 - **Roles:** everyone can search, add products and move stock. Only the owner manages sections and employees.
 - **Repeat protection:** every stock action carries a request id, so a retry after a dropped connection is not counted twice.
 - **First run:** the owner account can only be created from the shop computer itself.
+
+## Added later on 2026-12-29: Arabic, English and installing
+
+- **Languages:** all text lives in `locales/en.js` and `locales/ar.js`; a test keeps them in step. The server sends error codes and the website words them. Arabic lays out right to left and uses Western digits, to match product codes.
+- **Arabic search:** brand and model names are indexed in Arabic too, with spelling differences ignored. Older stock files are re-indexed when opened; stock is untouched.
+- **App:** a manifest, icons made from the front-glass logo, and a service worker that stores only the app itself, never stock.
+- **Limit:** browsers require https for a full install except on the shop computer itself.
+- **Port:** 4300, because 4000 was already used by another program on this computer.

@@ -1,7 +1,9 @@
+import { normalize } from './words.js';
+
 /** Turns what someone typed into a safe full-text query: every word must match, in any order. */
 function toMatch(q) {
   const words = [];
-  for (const word of q.slice(0, 200).split(/\s+/)) {
+  for (const word of normalize(q.slice(0, 200)).split(/\s+/)) {
     const parts = word.match(/[\p{L}\p{N}\p{M}]+/gu);
     if (!parts) continue;
     // Hyphenated words match as typed (CR-V) or run together (CRV).

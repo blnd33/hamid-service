@@ -41,8 +41,8 @@ export function createApp(db) {
   });
 
   api.post('/setup', async (req, res) => {
-    if (!isThisComputer(req)) throw new Problem(403, 'Create the owner account on the shop computer itself.');
-    if (!auth.needsSetup(db)) throw new Problem(403, 'The owner account already exists.');
+    if (!isThisComputer(req)) throw new Problem(403, 'setupHere');
+    if (!auth.needsSetup(db)) throw new Problem(403, 'ownerExists');
     const owner = await auth.createEmployee(db, req.body, 'owner');
     signIn(res, owner.id);
     res.status(201).json(owner);
@@ -53,7 +53,7 @@ export function createApp(db) {
     const now = Date.now();
     for (const [k, f] of failures) if (f.until < now) failures.delete(k);
     const record = failures.get(key) ?? { count: 0, until: now + FAILURE_WINDOW_MS };
-    if (record.count >= MAX_FAILURES) throw new Problem(429, 'Too many wrong passwords. Wait five minutes and try again.');
+    if (record.count >= MAX_FAILURES) throw new Problem(429, 'tooManyTries');
     // Counted before checking, so many simultaneous guesses cannot slip through.
     record.count++;
     failures.set(key, record);
@@ -74,7 +74,7 @@ export function createApp(db) {
 
   api.use((req, _res, next) => {
     req.employee = auth.sessionEmployee(db, readToken(req));
-    if (!req.employee) throw new Problem(401, 'Sign in to continue.');
+    if (!req.employee) throw new Problem(401, 'signIn');
     next();
   });
 
@@ -103,7 +103,7 @@ export function createApp(db) {
   // Owner only
 
   const ownerOnly = (req, _res, next) => {
-    if (req.employee.role !== 'owner') throw new Problem(403, 'Only the owner can do this.');
+    if (req.employee.role !== 'owner') throw new Problem(403, 'ownerOnly');
     next();
   };
   api.post('/sections', ownerOnly, (req, res) => res.status(201).json(inventory.createSection(db, req.body)));
@@ -112,26 +112,31 @@ export function createApp(db) {
   api.post('/employees', ownerOnly, async (req, res) => res.status(201).json(await auth.createEmployee(db, req.body)));
   api.put('/employees/:id', ownerOnly, async (req, res) => {
     const id = whole(req.params.id, 0);
-    if (id === req.employee.id && req.body.active === false) throw new Problem(400, 'You cannot switch off your own account.');
+    if (id === req.employee.id && req.body.active === false) throw new Problem(400, 'ownAccount');
     res.json(await auth.updateEmployee(db, id, req.body));
   });
 
   api.use(() => {
-    throw new Problem(404, 'Not found.');
+    throw new Problem(404, 'notFound');
   });
 
   // Website
 
   if (existsSync(dist)) {
     app.use(express.static(dist));
+    // A missing file must be a 404, never the page, or devices would store the page as that file.
+    app.use(['/assets', '/icons'], (_req, res) => res.sendStatus(404));
     app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: dist }));
   }
 
   app.use((error, _req, res, _next) => {
-    if (error instanceof Problem) return res.status(error.status).json({ error: error.message });
-    if (error.status >= 400 && error.status < 500) return res.status(error.status).json({ error: 'The request could not be read.' });
-    console.error(error);
-    res.status(500).json({ error: 'Something went wrong on the shop computer. Nothing was changed.' });
+    let problem = error;
+    if (!(error instanceof Problem)) {
+      const isRequestFault = error.status >= 400 && error.status < 500;
+      if (!isRequestFault) console.error(error);
+      problem = isRequestFault ? new Problem(error.status, 'unreadable') : new Problem(500, 'server');
+    }
+    res.status(problem.status).json({ error: problem.message, code: problem.code, values: problem.values });
   });
   return app;
 }

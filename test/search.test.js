@@ -1,5 +1,9 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../server/db.js';
 import * as inv from '../server/inventory.js';
 import { findProducts } from '../server/search.js';
@@ -56,7 +60,9 @@ test('everyday words for the window work', () => {
   assert.deepEqual(codes('camry 2020 back window'), ['TOY-CAM-20-R']);
 });
 
-test('Arabic and Kurdish letters work', () => assert.deepEqual(codes('کامری'), ['KUR-1']));
+test('Camry in Arabic or Kurdish letters finds it however it was saved', () => {
+  for (const q of ['کامری', 'كامري']) assert.deepEqual(codes(q), ['KUR-1', 'TOY-CAM-19-R', 'TOY-CAM-20-F', 'TOY-CAM-20-R']);
+});
 
 test('punctuation never breaks the search', () => {
   for (const q of ['"', '*', "' OR 1=1 --", 'NEAR(', '-', 'a"b*c:d']) assert.ok(Array.isArray(codes(q)));
@@ -78,4 +84,28 @@ test('edited products are found by their new details only', () => {
   inv.updateProduct(db, p.id, { ...p, model: 'Atenza' });
   assert.deepEqual(codes('atenza'), ['ED-1']);
   assert.deepEqual(codes('axela'), []);
+});
+
+test('Arabic words find windows saved in English', () => {
+  assert.deepEqual(codes('تويوتا كامري 2020 خلفي'), ['TOY-CAM-20-R']);
+  assert.deepEqual(codes('زجاج كامري الخلفي ٢٠٢٠'), ['TOY-CAM-20-R']);
+  assert.deepEqual(codes('هوندا'), ['HON-1']);
+});
+
+test('Arabic spelling differences do not matter', () => {
+  for (const q of ['امامي', 'أمامي', 'أَمامية', 'الأمامي']) assert.deepEqual(codes(`كامري ${q} 2020`), ['KUR-1', 'TOY-CAM-20-F'], q);
+});
+
+test('a stock file from the first version keeps its data and gains Arabic search', () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'hamid-')), 'old.db');
+  const old = new DatabaseSync(file);
+  old.exec(readFileSync(new URL('./version-1.sql', import.meta.url), 'utf8'));
+  old.close();
+  const upgraded = openDb(file);
+  const { items } = findProducts(upgraded, { q: 'تويوتا خلفي' });
+  assert.deepEqual(items.map((p) => [p.code, p.total]), [['OLD-1', 4]]);
+  inv.updateProduct(upgraded, items[0].id, { ...items[0], brand: 'Kia' });
+  assert.equal(findProducts(upgraded, { q: 'تويوتا' }).total, 0);
+  upgraded.close();
+  assert.equal(findProducts(openDb(file), { q: 'كيا' }).total, 1);
 });

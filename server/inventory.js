@@ -10,18 +10,18 @@ const ACTIONS = {
   remove: { from: true, needsReason: true },
 };
 
-function text(value, label, { required = true, max = 80 } = {}) {
+function text(value, field, { required = true, max = 80 } = {}) {
   const clean = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (required && !clean) throw new Problem(400, `Enter the ${label}.`);
-  if (clean.length > max) throw new Problem(400, `The ${label} can be at most ${max} characters.`);
+  if (required && !clean) throw new Problem(400, 'required', { field });
+  if (clean.length > max) throw new Problem(400, 'tooLong', { field, max });
   return clean;
 }
 
-function refuseDuplicates(work, message) {
+function refuseDuplicates(work, codeFor) {
   try {
     return work();
   } catch (error) {
-    if (/UNIQUE constraint failed/.test(error.message)) throw new Problem(409, message(error.message));
+    if (/UNIQUE constraint failed/.test(error.message)) throw new Problem(409, codeFor(error.message));
     throw error;
   }
 }
@@ -30,12 +30,12 @@ function refuseDuplicates(work, message) {
 
 function checkProduct(input) {
   const year = Number(input.year);
-  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Problem(400, 'Enter the year as four digits, like 2020.');
-  if (!['front', 'rear'].includes(input.position)) throw new Problem(400, 'Choose front or rear.');
+  if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Problem(400, 'year');
+  if (!['front', 'rear'].includes(input.position)) throw new Problem(400, 'position');
   return [
-    text(input.code, 'product code'),
-    text(input.brand, 'car brand'),
-    text(input.model, 'car model'),
+    text(input.code, 'code'),
+    text(input.brand, 'brand'),
+    text(input.model, 'model'),
     year,
     input.position,
     text(input.variant, 'variant', { required: false }),
@@ -44,8 +44,8 @@ function checkProduct(input) {
 
 const productClash = (detail) =>
   detail.includes('window_products.code')
-    ? 'Another product already has this code.'
-    : 'This window already exists. Open it and add stock to a section instead.';
+    ? 'codeTaken'
+    : 'productExists';
 
 export function createProduct(db, input) {
   const values = checkProduct(input);
@@ -67,24 +67,24 @@ export function updateProduct(db, id, input) {
 
 export function getProduct(db, id) {
   const row = db.prepare('SELECT id, code, brand, model, year, position, variant FROM window_products WHERE id = ?').get(id);
-  if (!row) throw new Problem(404, 'This product does not exist.');
+  if (!row) throw new Problem(404, 'noProduct');
   return withLocations(db, [row])[0];
 }
 
 // Sections
 
-const sectionClash = () => 'A section with this name already exists.';
+const sectionClash = () => 'sectionExists';
 
 export function createSection(db, input) {
-  const name = text(input.name, 'section name', { max: 40 });
+  const name = text(input.name, 'section', { max: 40 });
   const { lastInsertRowid } = refuseDuplicates(() => db.prepare('INSERT INTO sections (name) VALUES (?)').run(name), sectionClash);
   return { id: Number(lastInsertRowid), name };
 }
 
 export function renameSection(db, id, input) {
-  const name = text(input.name, 'section name', { max: 40 });
+  const name = text(input.name, 'section', { max: 40 });
   const { changes } = refuseDuplicates(() => db.prepare('UPDATE sections SET name = ? WHERE id = ?').run(name, id), sectionClash);
-  if (!changes) throw new Problem(404, 'This section does not exist.');
+  if (!changes) throw new Problem(404, 'noSection');
   return { id, name };
 }
 
@@ -100,9 +100,9 @@ export function listSections(db) {
 
 // Stock
 
-function sectionName(db, id, label) {
+function sectionName(db, id, missing) {
   const row = Number.isInteger(id) && db.prepare('SELECT name FROM sections WHERE id = ?').get(id);
-  if (!row) throw new Problem(400, `Choose the section to ${label}.`);
+  if (!row) throw new Problem(400, missing);
   return row.name;
 }
 
@@ -112,18 +112,18 @@ function sectionName(db, id, label) {
  */
 export function moveStock(db, { productId, action, quantity, fromSectionId, toSectionId, note, requestId, employeeId }) {
   const rule = Object.hasOwn(ACTIONS, action) ? ACTIONS[action] : null;
-  if (!rule) throw new Problem(400, 'Unknown stock action.');
+  if (!rule) throw new Problem(400, 'unknownAction');
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY)
-    throw new Problem(400, `Enter the quantity as a whole number from 1 to ${MAX_QUANTITY}.`);
-  if (typeof requestId !== 'string' || !requestId || requestId.length > 100) throw new Problem(400, 'The request id is missing.');
+    throw new Problem(400, 'quantity', { max: MAX_QUANTITY });
+  if (typeof requestId !== 'string' || !requestId || requestId.length > 100) throw new Problem(400, 'requestId');
   const cleanNote = text(note, rule.needsReason ? 'reason' : 'note', { required: !!rule.needsReason, max: 200 });
 
   return transaction(db, () => {
     if (db.prepare('SELECT 1 FROM movements WHERE request_id = ?').get(requestId)) return getProduct(db, productId);
     getProduct(db, productId);
-    const from = rule.from ? sectionName(db, fromSectionId, 'take from') : null;
-    if (rule.to) sectionName(db, toSectionId, 'put it in');
-    if (rule.from && rule.to && fromSectionId === toSectionId) throw new Problem(400, 'Choose a different section to transfer to.');
+    const from = rule.from ? sectionName(db, fromSectionId, 'chooseSource') : null;
+    if (rule.to) sectionName(db, toSectionId, 'chooseTarget');
+    if (rule.from && rule.to && fromSectionId === toSectionId) throw new Problem(400, 'sameSection');
 
     if (rule.from) {
       const { changes } = db
@@ -131,7 +131,7 @@ export function moveStock(db, { productId, action, quantity, fromSectionId, toSe
         .run(quantity, productId, fromSectionId, quantity);
       if (!changes) {
         const held = db.prepare('SELECT quantity FROM inventory_locations WHERE product_id = ? AND section_id = ?').get(productId, fromSectionId);
-        throw new Problem(409, held?.quantity ? `${from} has only ${held.quantity}.` : `${from} has none of this window.`);
+        throw new Problem(409, held?.quantity ? 'onlyHas' : 'hasNone', { section: from, held: held?.quantity });
       }
     }
     if (rule.to) {

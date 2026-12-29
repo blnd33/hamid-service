@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useLoad, useSubmit } from './api.js';
 import { ProductDialog, StockDialog } from './forms.jsx';
-import { Availability, Dialog, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, carName, pieces, windowName } from './parts.jsx';
+import { t } from './i18n.js';
+import { Availability, Dialog, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, carName, pieces, windowName } from './parts.jsx';
 
 export function Dashboard() {
   const { data: s, error } = useLoad('/summary');
@@ -12,30 +13,29 @@ export function Dashboard() {
   return (
     <>
       <h1>
-        {pieces(s.pieces)} in stock across {s.products.toLocaleString()} {s.products === 1 ? 'window' : 'windows'}
+        {t('home.title', { pieces: pieces(s.pieces), windows: t('windows', { count: s.products }) })}
       </h1>
-      <p className="quiet">{s.soldToday ? `${pieces(s.soldToday)} sold today.` : 'Nothing sold yet today.'}</p>
+      <p className="quiet">{s.soldToday ? t('home.sold', { pieces: pieces(s.soldToday) }) : t('home.soldNone')}</p>
       {sections && <Racks sections={sections} />}
       <div className="columns">
         <section>
-          <h2>Latest movements</h2>
-          {moves?.length ? <Movements items={moves} /> : <p className="empty">Sales, transfers and new stock will appear here.</p>}
+          <h2>{t('home.latest')}</h2>
+          {moves?.length ? <Movements items={moves} /> : <p className="empty">{t('move.none')}</p>}
         </section>
         <section>
-          <h2>Out of stock{s.outOfStock.total > 0 && ` (${s.outOfStock.total.toLocaleString()})`}</h2>
+          <h2>{s.outOfStock.total ? t('home.outCount', { count: s.outOfStock.total }) : t('stock.out')}</h2>
           {s.outOfStock.total ? (
             <ul className="plain">
               {s.outOfStock.items.map((p) => (
                 <li key={p.id}>
                   <Link to={`/products/${p.id}`}>
-                    {carName(p)} {p.year} {windowName(p).toLowerCase()}
-                    {p.variant && `, ${p.variant}`}
+                    <ProductName product={p} />
                   </Link>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="empty">Every window is in stock.</p>
+            <p className="empty">{t('home.allIn')}</p>
           )}
         </section>
       </div>
@@ -49,19 +49,21 @@ function Racks({ sections, onRename }) {
   if (!sections.length)
     return (
       <p className="empty">
-        No storage sections yet. The owner can add them on the <Link to="/sections">Sections page</Link>.
+        <Link to="/sections">{t('sections.none')}</Link>
       </p>
     );
   return (
     <ul className="racks">
       {sections.map((s) => (
         <li key={s.id}>
-          <Link to={`/inventory?section=${s.id}`}>{s.name}</Link>
+          <Link to={`/inventory?section=${s.id}`}>
+            <bdi>{s.name}</bdi>
+          </Link>
           <span className="rack" aria-hidden="true">
             <span style={{ width: `${(s.pieces / most) * 100}%` }} />
           </span>
           <span className="rack-count">{pieces(s.pieces)}</span>
-          {onRename && <button onClick={() => onRename(s)}>Rename</button>}
+          {onRename && <button onClick={() => onRename(s)}>{t('section.rename')}</button>}
         </li>
       ))}
     </ul>
@@ -87,15 +89,15 @@ export function Inventory() {
   return (
     <>
       <header className="heading">
-        <h1>{q ? `Matches for “${q}”` : 'Inventory'}</h1>
+        <h1>{q ? t('inventory.matches', { query: q }) : t('inventory.title')}</h1>
         <button className="primary" onClick={() => setAdding(true)}>
-          Add window
+          {t('product.add')}
         </button>
       </header>
       <div className="filters">
-        <Field label="Section">
+        <Field label={t('inventory.section')}>
           <select value={section} onChange={(e) => change({ section: e.target.value })}>
-            <option value="">All sections</option>
+            <option value="">{t('inventory.allSections')}</option>
             {sections?.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -103,11 +105,9 @@ export function Inventory() {
             ))}
           </select>
         </Field>
-        {q && <button onClick={() => change({ q: '' })}>Clear search</button>}
+        {q && <button onClick={() => change({ q: '' })}>{t('inventory.clear')}</button>}
         {data && (
-          <span className="quiet">
-            {data.total.toLocaleString()} {data.total === 1 ? 'window' : 'windows'}
-          </span>
+          <span className="quiet">{t('windows', { count: data.total })}</span>
         )}
       </div>
       <ErrorNote>{error}</ErrorNote>
@@ -120,17 +120,17 @@ export function Inventory() {
           </li>
         ))}
       </ul>
-      {data?.total === 0 && <p className="empty">{q || section ? 'No windows here. Change the search or the section.' : 'No windows yet. Add the first one.'}</p>}
+      {data?.total === 0 && <p className="empty">{q || section ? t('inventory.noneHere') : t('inventory.none')}</p>}
       {data?.total > PAGE && (
-        <nav className="pager" aria-label="Pages">
+        <nav className="pager" aria-label={t('inventory.pages')}>
           <button disabled={!page} onClick={() => change({ page: String(page - 1 || '') })}>
-            Previous
+            {t('inventory.previous')}
           </button>
           <span>
-            Page {page + 1} of {Math.ceil(data.total / PAGE)}
+            {t('inventory.page', { page: page + 1, last: Math.ceil(data.total / PAGE) })}
           </span>
           <button disabled={(page + 1) * PAGE >= data.total} onClick={() => change({ page: String(page + 1) })}>
-            Next
+            {t('inventory.next')}
           </button>
         </nav>
       )}
@@ -157,34 +157,39 @@ export function Product() {
         <GlassIcon position={p.position} />
         <div>
           <h1>
-            {carName(p)} {p.year}
+            <bdi>{carName(p)}</bdi>
           </h1>
           <p>
-            {windowName(p)} window{p.variant && `, ${p.variant}`} <span className="code">{p.code}</span>
+            {windowName(p)}{' '}
+            <span className="code">
+              <bdi>{p.code}</bdi>
+            </span>
           </p>
         </div>
-        <button onClick={() => setDialog({ edit: true })}>Edit</button>
+        <button onClick={() => setDialog({ edit: true })}>{t('product.editButton')}</button>
       </header>
       <ErrorNote>{error}</ErrorNote>
       <table className="stock">
-        <caption>Where it is stored</caption>
+        <caption>{t('product.stored')}</caption>
         <thead>
           <tr>
-            <th scope="col">Section</th>
-            <th scope="col">Quantity</th>
+            <th scope="col">{t('inventory.section')}</th>
+            <th scope="col">{t('product.quantity')}</th>
             <th scope="col">
-              <span className="hidden">Actions</span>
+              <span className="hidden">{t('product.actions')}</span>
             </th>
           </tr>
         </thead>
         <tbody>
           {p.locations.map((l) => (
             <tr key={l.sectionId}>
-              <th scope="row">{l.section}</th>
+              <th scope="row">
+                <bdi>{l.section}</bdi>
+              </th>
               <td>{l.quantity}</td>
               <td className="buttons">
-                {[['sell', 'Sell'], ['transfer', 'Transfer'], ['remove', 'Remove']].map(([action, label]) => (
-                  <button key={action} aria-label={`${label} from ${l.section}`} onClick={() => setDialog({ action, from: l.sectionId })}>
+                {[['sell', t('action.sell')], ['transfer', t('action.transfer')], ['remove', t('action.remove')]].map(([action, label]) => (
+                  <button key={action} aria-label={t('action.from', { action: label, section: l.section })} onClick={() => setDialog({ action, from: l.sectionId })}>
                     {label}
                   </button>
                 ))}
@@ -194,19 +199,19 @@ export function Product() {
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">Total</th>
+            <th scope="row">{t('product.total')}</th>
             <td>{p.total}</td>
             <td className="buttons">
               <Availability total={p.total} />
               <button className="primary" onClick={() => setDialog({ action: 'add' })}>
-                Add stock
+                {t('action.addTitle')}
               </button>
             </td>
           </tr>
         </tfoot>
       </table>
-      <h2>Movement history</h2>
-      {moves?.length ? <Movements items={moves} showProduct={false} /> : <p className="empty">No movements yet. Add stock to a section to start.</p>}
+      <h2>{t('product.history')}</h2>
+      {moves?.length ? <Movements items={moves} showProduct={false} /> : <p className="empty">{t('product.noHistory')}</p>}
       {dialog?.action && <StockDialog product={p} action={dialog.action} fromSectionId={dialog.from} onClose={close} onDone={done} />}
       {dialog?.edit && <ProductDialog product={p} onClose={close} onDone={done} />}
     </>
@@ -226,12 +231,12 @@ export function History() {
   });
   return (
     <>
-      <h1>Movement history</h1>
+      <h1>{t('product.history')}</h1>
       <ErrorNote>{error ?? more.error}</ErrorNote>
-      {data?.length === 0 ? <p className="empty">Sales, transfers and new stock will appear here.</p> : <Movements items={items} />}
+      {data?.length === 0 ? <p className="empty">{t('move.none')}</p> : <Movements items={items} />}
       {data?.length === 50 && !ended && (
         <button onClick={more.submit} disabled={more.busy}>
-          Show older
+          {t('history.older')}
         </button>
       )}
     </>
@@ -244,10 +249,10 @@ export function Sections({ isOwner }) {
   return (
     <>
       <header className="heading">
-        <h1>Sections</h1>
+        <h1>{t('nav.sections')}</h1>
         {isOwner && (
           <button className="primary" onClick={() => setEditing({ name: '' })}>
-            Add section
+            {t('section.add')}
           </button>
         )}
       </header>
@@ -274,13 +279,13 @@ function SectionDialog({ section, onClose, onDone }) {
     onDone();
   });
   return (
-    <Dialog title={section.id ? 'Rename section' : 'Add section'} onClose={onClose}>
+    <Dialog title={section.id ? t('section.renameTitle') : t('section.add')} onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label="Section name">
+        <Field label={t('section.name')}>
           <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={section.id ? 'Save name' : 'Add section'} onCancel={onClose} />
+        <FormButtons busy={busy} label={section.id ? t('section.save') : t('section.add')} onCancel={onClose} />
       </form>
     </Dialog>
   );
@@ -302,9 +307,9 @@ export function Employees({ me }) {
   return (
     <>
       <header className="heading">
-        <h1>Employees</h1>
+        <h1>{t('nav.employees')}</h1>
         <button className="primary" onClick={() => setDialog({})}>
-          Add employee
+          {t('employee.add')}
         </button>
       </header>
       <ErrorNote>{error ?? switchError}</ErrorNote>
@@ -312,10 +317,12 @@ export function Employees({ me }) {
         {data?.map((e) => (
           <li key={e.id}>
             <span>
-              <strong>{e.name}</strong> <span className="quiet">{e.role === 'owner' ? 'Owner' : e.active ? 'Can sign in' : 'Switched off'}</span>
+              <strong>
+                <bdi>{e.name}</bdi>
+              </strong> <span className="quiet">{e.role === 'owner' ? t('employee.owner') : e.active ? t('employee.on') : t('employee.off')}</span>
             </span>
-            <button onClick={() => setDialog(e)}>Change password</button>
-            {e.id !== me.id && <button onClick={() => setActive(e)}>{e.active ? 'Switch off' : 'Switch on'}</button>}
+            <button onClick={() => setDialog(e)}>{t('employee.changePassword')}</button>
+            {e.id !== me.id && <button onClick={() => setActive(e)}>{e.active ? t('employee.switchOff') : t('employee.switchOn')}</button>}
           </li>
         ))}
       </ul>
@@ -343,18 +350,18 @@ function EmployeeDialog({ employee, isMe, onClose, onDone }) {
     onDone();
   });
   return (
-    <Dialog title={employee.id ? `Change password for ${employee.name}` : 'Add employee'} onClose={onClose}>
+    <Dialog title={employee.id ? t('employee.changeFor', { name: employee.name }) : t('employee.add')} onClose={onClose}>
       <form onSubmit={submit}>
         {!employee.id && (
-          <Field label="Name">
+          <Field label={t('name')}>
             <input required maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
-        <Field label="Password" hint={`At least 8 characters.${isMe ? ' You will need to sign in again.' : ''}`}>
+        <Field label={t('password')} hint={`${t('passwordHint', { min: 8 })} ${isMe ? t('employee.signInAgain') : ''}`}>
           <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={employee.id ? 'Change password' : 'Add employee'} onCancel={onClose} />
+        <FormButtons busy={busy} label={employee.id ? t('employee.changePassword') : t('employee.add')} onCancel={onClose} />
       </form>
     </Dialog>
   );
@@ -371,16 +378,16 @@ export function SignIn({ needsSetup, onDone }) {
     <main className="sign-in">
       <GlassIcon position="front" />
       <h1>Hamid Service</h1>
-      <p>{needsSetup ? 'Create the owner account to get started. The owner adds sections and employees.' : 'Sign in to find and move stock.'}</p>
+      <p>{needsSetup ? t('signIn.setup') : t('signIn.intro')}</p>
       <form onSubmit={submit}>
-        <Field label="Name">
+        <Field label={t('name')}>
           <input required autoFocus maxLength={60} autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Password" hint={needsSetup ? 'At least 8 characters.' : null}>
+        <Field label={t('password')} hint={needsSetup ? t('passwordHint', { min: 8 }) : null}>
           <input type="password" required minLength={needsSetup ? 8 : undefined} maxLength={200} autoComplete={needsSetup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={needsSetup ? 'Create owner account' : 'Sign in'} />
+        <FormButtons busy={busy} label={needsSetup ? t('signIn.create') : t('signIn.button')} />
       </form>
     </main>
   );

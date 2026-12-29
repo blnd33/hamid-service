@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import ar from '../locales/ar.js';
+import en from '../locales/en.js';
+import { translate } from '../locales/index.js';
+
+const placeholders = (m) => [...new Set(JSON.stringify(m).match(/\{\w+\}/g))].sort();
+const plain = (s) => s.replace(/[\u2068\u2069]/g, '');
+
+test('Arabic and English have the same messages and placeholders', () => {
+  assert.deepEqual(Object.keys(ar).sort(), Object.keys(en).sort());
+  for (const key of Object.keys(en)) assert.deepEqual(placeholders(ar[key]), placeholders(en[key]), key);
+});
+
+test('every message the code asks for exists', () => {
+  const read = (dir) => readdirSync(new URL(dir, import.meta.url)).filter((f) => /\.jsx?$/.test(f)).map((f) => readFileSync(new URL(dir + f, import.meta.url), 'utf8')).join('\n');
+  const used = [
+    ...[...read('../web/').matchAll(/\bt\('([^']+)'/g)].map((m) => m[1]),
+    ...[...read('../server/').matchAll(/new Problem\(\d+, '([^']+)'/g)].map((m) => `error.${m[1]}`),
+  ];
+  assert.ok(used.length > 60);
+  for (const key of used) assert.ok(key in en, key);
+});
+
+test('plurals follow each language', () => {
+  assert.equal(translate('en', 'pieces', { count: 1 }), '1 piece');
+  assert.equal(translate('en', 'pieces', { count: 1200 }), '1,200 pieces');
+  assert.deepEqual([1, 2, 5, 11].map((count) => translate('ar', 'pieces', { count })), ['قطعة واحدة', 'قطعتان', '5 قطع', '11 قطعة']);
+});
+
+test('names inside Arabic sentences are kept from scrambling the order', () => {
+  const text = translate('ar', 'move.transfer', { n: 2, from: 'Section A', to: 'B-2' });
+  assert.equal(plain(text), 'نقل 2 من Section A إلى B-2');
+  assert.match(text, /\u2068Section A\u2069/);
+});

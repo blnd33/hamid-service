@@ -9,7 +9,7 @@ const digest = (token) => createHash('sha256').update(token).digest('hex');
 
 async function hashPassword(password) {
   if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > 200)
-    throw new Problem(400, `Use a password of at least ${MIN_PASSWORD} characters.`);
+    throw new Problem(400, 'password', { min: MIN_PASSWORD });
   const salt = randomBytes(16);
   return `${salt.toString('hex')}:${(await derive(password, salt, 64)).toString('hex')}`;
 }
@@ -26,11 +26,11 @@ export const listEmployees = (db) => db.prepare(`SELECT ${publicFields} FROM emp
 
 export async function createEmployee(db, { name, password }, role = 'employee') {
   const clean = typeof name === 'string' ? name.trim() : '';
-  if (!clean || clean.length > 60) throw new Problem(400, 'Enter a name of up to 60 characters.');
+  if (!clean || clean.length > 60) throw new Problem(400, 'employeeName', { max: 60 });
   const hash = await hashPassword(password);
   // Checked again after hashing so two simultaneous first visits cannot both become owner.
-  if (role === 'owner' && !needsSetup(db)) throw new Problem(403, 'The owner account already exists.');
-  if (db.prepare('SELECT 1 FROM employees WHERE name = ?').get(clean)) throw new Problem(409, 'An employee with this name already exists.');
+  if (role === 'owner' && !needsSetup(db)) throw new Problem(403, 'ownerExists');
+  if (db.prepare('SELECT 1 FROM employees WHERE name = ?').get(clean)) throw new Problem(409, 'employeeExists');
   const { lastInsertRowid } = db.prepare('INSERT INTO employees (name, password_hash, role) VALUES (?, ?, ?)').run(clean, hash, role);
   return db.prepare(`SELECT ${publicFields} FROM employees WHERE id = ?`).get(lastInsertRowid);
 }
@@ -41,7 +41,7 @@ export async function updateEmployee(db, id, { password, active }) {
   const { changes } = db
     .prepare('UPDATE employees SET password_hash = coalesce(?, password_hash), active = coalesce(?, active) WHERE id = ?')
     .run(hash, active === undefined ? null : Number(Boolean(active)), id);
-  if (!changes) throw new Problem(404, 'This employee does not exist.');
+  if (!changes) throw new Problem(404, 'noEmployee');
   db.prepare('DELETE FROM sessions WHERE employee_id = ?').run(id);
   return db.prepare(`SELECT ${publicFields} FROM employees WHERE id = ?`).get(id);
 }
@@ -49,7 +49,7 @@ export async function updateEmployee(db, id, { password, active }) {
 export async function checkPassword(db, { name, password }) {
   const row = typeof name === 'string' && db.prepare('SELECT * FROM employees WHERE name = ? AND active = 1').get(name.trim());
   if (!row || typeof password !== 'string' || !(await matches(password, row.password_hash)))
-    throw new Problem(401, 'The name or password is wrong.');
+    throw new Problem(401, 'wrongPassword');
   return row.id;
 }
 

@@ -75,6 +75,7 @@ test('mistakes get a clear status and message', async () => {
   const dup = await call('POST', '/sections', { cookie: owner, body: { name: 'Section A' } });
   assert.equal(dup.status, 409);
   assert.match(dup.data.error, /already exists/);
+  assert.equal(dup.data.code, 'sectionExists');
   const bad = await fetch(`${base}/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' });
   assert.equal(bad.status, 400);
 });

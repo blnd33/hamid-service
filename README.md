@@ -5,11 +5,27 @@ Car window stock for the shop: find any window as you type, see every section th
 ## Start it
 
 1. Install [Node.js](https://nodejs.org) 24 or newer on the shop computer.
-2. Double-click `start.bat`. The first start takes a minute to set up, then opens `http://localhost:4000`.
+2. Double-click `start.bat`. The first start takes a minute to set up, then opens `http://localhost:4300`.
 3. Create the owner account. This only works on the shop computer itself.
 4. As the owner, add your sections and employees.
 
 Leave the window open while the shop is working. Other computers and phones on the same network open the "Other devices" address it prints. If Windows asks about network access, allow it for **private networks only**. Traffic is not encrypted, so use a trusted, password-protected Wi-Fi and do not open the port to the internet.
+
+## Arabic and English
+
+The button at the top switches language, and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. The Arabic car names are listed in `server/arabic-names.js`; add any that are missing, then raise `SEARCH_VERSION` in `server/db.js`.
+
+## Install it as an app
+
+Press **Install app** (تثبيت التطبيق).
+
+| Device | What happens |
+|---|---|
+| The shop computer (Chrome or Edge) | Installs as a full app |
+| iPhone and iPad | Share, then Add to Home Screen: opens full screen with the logo |
+| Android and other computers | A shortcut with the site, because browsers only install full apps from a secure `https` address |
+
+The app always needs the shop computer to be on. Stock is never stored on the device, so nobody can sell from an old count.
 
 ## Back it up
 
@@ -17,7 +33,7 @@ All stock is in one file: `data/stock.db`. Close the system, copy that file some
 
 ## Update it
 
-After getting new code, run `npm install` and `npm run build`, then start it again.
+After getting new code, close the system, run `npm install`, then start it again. Your stock is kept.
 
 ## For developers
 

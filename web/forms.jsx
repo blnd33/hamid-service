@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { api, newRequestId, useLoad, useSubmit } from './api.js';
-import { Dialog, ErrorNote, Field, FormButtons } from './parts.jsx';
+import { t } from './i18n.js';
+import { Dialog, ErrorNote, Field, FormButtons, NumberInput } from './parts.jsx';
 
 const ACTION = {
-  add: { title: 'Add stock', button: 'Add', to: 'Put in section' },
-  sell: { title: 'Sell', button: 'Sell', from: 'Sell from section' },
-  transfer: { title: 'Transfer', button: 'Transfer', from: 'From section', to: 'To section' },
-  remove: { title: 'Remove stock', button: 'Remove', from: 'Remove from section' },
+  add: { title: () => t('action.addTitle'), button: () => t('action.add'), to: true },
+  sell: { title: () => t('action.sellTitle'), button: () => t('action.sell'), from: true },
+  transfer: { title: () => t('action.transferTitle'), button: () => t('action.transfer'), from: true, to: true },
+  remove: { title: () => t('action.removeTitle'), button: () => t('action.remove'), from: true },
 };
 
 export function StockDialog({ product, action, fromSectionId, onClose, onDone }) {
@@ -36,24 +37,24 @@ export function StockDialog({ product, action, fromSectionId, onClose, onDone })
   });
 
   return (
-    <Dialog title={words.title} onClose={onClose}>
+    <Dialog title={words.title()} onClose={onClose}>
       <form onSubmit={submit}>
         {words.from && (
-          <Field label={words.from}>
+          <Field label={t('action.fromLabel')}>
             <select required value={from} onChange={(e) => setFrom(e.target.value)}>
-              <option value="">Choose a section</option>
+              <option value="">{t('action.choose')}</option>
               {product.locations.map((l) => (
                 <option key={l.sectionId} value={l.sectionId}>
-                  {l.section} ({l.quantity} here)
+                  {t('action.here', { section: l.section, count: l.quantity })}
                 </option>
               ))}
             </select>
           </Field>
         )}
         {words.to && (
-          <Field label={words.to} hint={sections?.length === 0 ? 'No sections yet. The owner can add them on the Sections page.' : null}>
+          <Field label={t('action.toLabel')} hint={sections?.length === 0 ? t('action.noSections') : null}>
             <select required value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="">Choose a section</option>
+              <option value="">{t('action.choose')}</option>
               {sections
                 ?.filter((s) => !words.from || s.id !== Number(from))
                 .map((s) => (
@@ -64,14 +65,14 @@ export function StockDialog({ product, action, fromSectionId, onClose, onDone })
             </select>
           </Field>
         )}
-        <Field label="Quantity">
-          <input type="number" inputMode="numeric" required min="1" max={words.from ? held : 100000} step="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        <Field label={t('product.quantity')}>
+          <NumberInput min={1} max={(words.from && held) || 100000} value={quantity} onChange={setQuantity} />
         </Field>
-        <Field label={action === 'remove' ? 'Reason' : 'Note (optional)'} hint={action === 'remove' ? 'For example: cracked, or counted wrong.' : null}>
+        <Field label={action === 'remove' ? t('action.reason') : t('action.note')} hint={action === 'remove' ? t('action.reasonHint') : null}>
           <input required={action === 'remove'} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <ErrorNote>{error ?? loadError}</ErrorNote>
-        <FormButtons busy={busy} label={words.button} onCancel={onClose} />
+        <FormButtons busy={busy} label={words.button()} onCancel={onClose} />
       </form>
     </Dialog>
   );
@@ -90,33 +91,33 @@ export function ProductDialog({ product, onClose, onDone }) {
     );
   });
   return (
-    <Dialog title={product ? 'Edit window' : 'Add window'} onClose={onClose}>
+    <Dialog title={product ? t('product.edit') : t('product.add')} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="pair">
-          <Field label="Car brand">
+          <Field label={t('product.brand')}>
             <input required maxLength={80} {...bind('brand')} />
           </Field>
-          <Field label="Car model">
+          <Field label={t('product.model')}>
             <input required maxLength={80} {...bind('model')} />
           </Field>
-          <Field label="Year">
-            <input type="number" inputMode="numeric" required min="1900" max="2100" {...bind('year')} />
+          <Field label={t('product.year')}>
+            <NumberInput min={1900} max={2100} value={String(values.year)} onChange={(year) => setValues({ ...values, year })} />
           </Field>
-          <Field label="Window">
+          <Field label={t('product.window')}>
             <select {...bind('position')}>
-              <option value="front">Front</option>
-              <option value="rear">Rear</option>
+              <option value="front">{t('position.front')}</option>
+              <option value="rear">{t('position.rear')}</option>
             </select>
           </Field>
         </div>
-        <Field label="Product code">
+        <Field label={t('product.code')}>
           <input required maxLength={80} {...bind('code')} />
         </Field>
-        <Field label="Variant (optional)" hint="Only if the same car has different windows, like one with a rain sensor.">
+        <Field label={t('product.variant')} hint={t('product.variantHint')}>
           <input maxLength={80} {...bind('variant')} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={product ? 'Save changes' : 'Add window'} onCancel={onClose} />
+        <FormButtons busy={busy} label={product ? t('form.save') : t('product.add')} onCancel={onClose} />
       </form>
     </Dialog>
   );

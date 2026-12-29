@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { errorText, t } from './i18n.js';
 
 /** Calls the shop server. Throws an Error with a message fit to show. */
 export async function api(path, { method = 'GET', body, signal } = {}) {
@@ -12,12 +13,12 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new Error('Cannot reach the shop computer. Check that it is on and connected, then try again.');
+    throw new Error(t('error.offline'));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && path !== '/login') window.dispatchEvent(new Event('signed-out'));
-    throw new Error(data.error ?? 'Something went wrong. Try again.');
+    throw new Error(errorText(data));
   }
   return data;
 }

@@ -1,9 +1,19 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
+import { dateTime, t } from './i18n.js';
 
-export const windowName = (p) => (p.position === 'front' ? 'Front' : 'Rear');
-export const carName = (p) => `${p.brand} ${p.model}`;
-export const pieces = (n) => `${n.toLocaleString()} ${n === 1 ? 'piece' : 'pieces'}`;
+export const carName = (p) => `${p.brand} ${p.model} ${p.year}`;
+const withVariant = (p, name) => name + (p.variant && t('comma') + p.variant);
+export const windowName = (p) => withVariant(p, p.position === 'front' ? t('position.frontWindow') : t('position.rearWindow'));
+export const pieces = (count) => t('pieces', { count });
+
+/** The whole product in a few words, for links. */
+export const ProductName = ({ product: p }) => (
+  <>
+    <bdi>{carName(p)}</bdi> {withVariant(p, p.position === 'front' ? t('position.frontShort') : t('position.rearShort'))}
+  </>
+);
 
 /** Front glass has the mirror mount; rear glass has heating lines. */
 export function GlassIcon({ position }) {
@@ -20,16 +30,16 @@ export function GlassIcon({ position }) {
 }
 
 export function Availability({ total }) {
-  return <span className={total ? 'available' : 'out'}>{total ? 'Available' : 'Out of stock'}</span>;
+  return <span className={total ? 'available' : 'out'}>{total ? t('stock.available') : t('stock.out')}</span>;
 }
 
 export function Locations({ locations }) {
   if (!locations.length) return null;
   return (
-    <ul className="tags" aria-label="Storage sections">
+    <ul className="tags" aria-label={t('stock.sections')}>
       {locations.map((l) => (
         <li key={l.sectionId}>
-          {l.section} <b>{l.quantity}</b>
+          <bdi>{l.section}</bdi> <b>{l.quantity}</b>
         </li>
       ))}
     </ul>
@@ -43,12 +53,12 @@ export function ProductLine({ product: p }) {
       <GlassIcon position={p.position} />
       <span className="line-name">
         <strong>
-          {carName(p)} {p.year}
+          <bdi>{carName(p)}</bdi>
         </strong>
-        <span>
-          {windowName(p)} window{p.variant && `, ${p.variant}`}
+        <span>{windowName(p)}</span>
+        <span className="code">
+          <bdi>{p.code}</bdi>
         </span>
-        <span className="code">{p.code}</span>
       </span>
       <Locations locations={p.locations} />
       <span className="line-total">
@@ -60,12 +70,24 @@ export function ProductLine({ product: p }) {
 }
 
 const SENTENCE = {
-  add: (m) => `added to ${m.toSection}`,
-  sell: (m) => `sold from ${m.fromSection}`,
-  transfer: (m) => `moved from ${m.fromSection} to ${m.toSection}`,
-  remove: (m) => `removed from ${m.fromSection}`,
+  add: (m) => t('move.add', { to: m.toSection }),
+  sell: (m) => t('move.sell', { from: m.fromSection }),
+  transfer: (m) => t('move.transfer', { from: m.fromSection, to: m.toSection }),
+  remove: (m) => t('move.remove', { from: m.fromSection }),
 };
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The sentence keeps its {n} so the quantity can be bold wherever the language puts it. */
+function MoveSentence({ move }) {
+  const sentence = SENTENCE[move.action](move);
+  const at = sentence.indexOf('{n}');
+  return (
+    <>
+      {sentence.slice(0, at)}
+      <b>{move.quantity}</b>
+      {sentence.slice(at + 3)}
+    </>
+  );
+}
 
 export function Movements({ items, showProduct = true }) {
   return (
@@ -73,17 +95,18 @@ export function Movements({ items, showProduct = true }) {
       {items.map((m) => (
         <li key={m.id} className={`move-${m.action}`}>
           <div>
-            <b>{m.quantity}</b> {SENTENCE[m.action](m)}
+            <MoveSentence move={m} />
             {showProduct && (
               <Link to={`/products/${m.productId}`}>
-                {carName(m)} {m.year} {windowName(m).toLowerCase()}
-                {m.variant && `, ${m.variant}`}
+                <ProductName product={m} />
               </Link>
             )}
-            {m.note && <q>{m.note}</q>}
+            {m.note && <span className="note" dir="auto">{m.note}</span>}
           </div>
           <span className="quiet">
-            {m.employee}, <time dateTime={m.createdAt}>{when.format(new Date(m.createdAt))}</time>
+            <bdi>{m.employee}</bdi>
+            {t('comma')}
+            <time dateTime={m.createdAt}>{dateTime(m.createdAt)}</time>
           </span>
         </li>
       ))}
@@ -101,6 +124,22 @@ export function Field({ label, hint, children }) {
   );
 }
 
+/** Whole numbers only. Also takes Arabic digits, which number inputs refuse on some phones. */
+export function NumberInput({ value, onChange, min, max }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const outside = value !== '' && (Number(value) < min || Number(value) > max);
+    ref.current.setCustomValidity(outside ? t('form.between', { min: String(min), max: String(max) }) : '');
+  }, [value, min, max]);
+  const change = (e) => {
+    const western = e.target.value
+      .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660)
+      .replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06f0);
+    if (/^\d{0,6}$/.test(western)) onChange(western);
+  };
+  return <input ref={ref} type="text" inputMode="numeric" autoComplete="off" required value={value} onChange={change} />;
+}
+
 export const ErrorNote = ({ children }) => (children ? <p className="error" role="alert">{children}</p> : null);
 
 export function Dialog({ title, onClose, children }) {
@@ -108,11 +147,13 @@ export function Dialog({ title, onClose, children }) {
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal();
   }, []);
-  return (
+  // Placed on the page itself so it never takes on the colours of the bar it was opened from.
+  return createPortal(
     <dialog ref={ref} onClose={onClose} aria-label={title}>
       <h2>{title}</h2>
       {children}
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }
 
@@ -124,7 +165,7 @@ export function FormButtons({ busy, label, onCancel }) {
       </button>
       {onCancel && (
         <button type="button" onClick={onCancel}>
-          Cancel
+          {t('form.cancel')}
         </button>
       )}
     </div>

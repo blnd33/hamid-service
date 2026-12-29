@@ -1,14 +1,36 @@
 import '@fontsource-variable/archivo/wdth.css';
+import '@fontsource-variable/noto-sans-arabic/wdth.css';
 import './styles.css';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api } from './api.js';
+import { language, setLanguage, t } from './i18n.js';
+import { InstallButton } from './install.jsx';
 import { Dashboard, Employees, History, Inventory, Product, Sections, SignIn } from './pages.jsx';
 import { ErrorNote } from './parts.jsx';
 import { SearchBar } from './SearchBar.jsx';
 
-function App() {
+const Tools = ({ onLanguage }) => (
+  <>
+    <InstallButton />
+    <button lang={language() === 'ar' ? 'en' : 'ar'} onClick={onLanguage}>
+      {language() === 'ar' ? 'English' : 'العربية'}
+    </button>
+  </>
+);
+
+/** Redraws everything when the language changes, so every text is read again. */
+function Root() {
+  const [current, setCurrent] = useState(language);
+  const toggle = () => {
+    setLanguage(current === 'ar' ? 'en' : 'ar');
+    setCurrent(language());
+  };
+  return <App key={current} onLanguage={toggle} />;
+}
+
+function App({ onLanguage }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState(null);
   const refresh = useCallback(
@@ -31,11 +53,18 @@ function App() {
     return error ? (
       <main className="sign-in">
         <ErrorNote>{error}</ErrorNote>
-        <button onClick={refresh}>Try again</button>
+        <button onClick={refresh}>{t('app.tryAgain')}</button>
       </main>
     ) : null;
   const me = session.employee;
-  if (!me) return <SignIn needsSetup={session.needsSetup} onDone={refresh} />;
+  if (!me) return (
+      <>
+        <div className="corner">
+          <Tools onLanguage={onLanguage} />
+        </div>
+        <SignIn needsSetup={session.needsSetup} onDone={refresh} />
+      </>
+    );
 
   const signOut = () => api('/logout', { method: 'POST' }).then(refresh, (e) => setError(e.message));
   const isOwner = me.role === 'owner';
@@ -46,15 +75,17 @@ function App() {
           <Link className="brand" to="/">
             Hamid Service
           </Link>
-          <nav aria-label="Main">
-            <NavLink to="/" end>Dashboard</NavLink>
-            <NavLink to="/inventory">Inventory</NavLink>
-            <NavLink to="/sections">Sections</NavLink>
-            <NavLink to="/history">History</NavLink>
-            {isOwner && <NavLink to="/employees">Employees</NavLink>}
+          <nav aria-label={t('nav.main')}>
+            <NavLink to="/" end>{t('nav.dashboard')}</NavLink>
+            <NavLink to="/inventory">{t('nav.inventory')}</NavLink>
+            <NavLink to="/sections">{t('nav.sections')}</NavLink>
+            <NavLink to="/history">{t('nav.history')}</NavLink>
+            {isOwner && <NavLink to="/employees">{t('nav.employees')}</NavLink>}
           </nav>
           <span className="who">
-            {me.name} <button onClick={signOut}>Sign out</button>
+            <bdi>{me.name}</bdi>
+            <button onClick={signOut}>{t('app.signOut')}</button>
+            <Tools onLanguage={onLanguage} />
           </span>
         </div>
         <SearchBar />
@@ -68,7 +99,7 @@ function App() {
           <Route path="/sections" element={<Sections isOwner={isOwner} />} />
           <Route path="/history" element={<History />} />
           {isOwner && <Route path="/employees" element={<Employees me={me} />} />}
-          <Route path="*" element={<p className="empty">This page does not exist. <Link to="/">Go to the dashboard</Link></p>} />
+          <Route path="*" element={<p className="empty">{t('app.noPage')} <Link to="/">{t('app.goHome')}</Link></p>} />
         </Routes>
       </main>
     </>
@@ -77,6 +108,6 @@ function App() {
 
 createRoot(document.getElementById('root')).render(
   <BrowserRouter>
-    <App />
+    <Root />
   </BrowserRouter>,
 );

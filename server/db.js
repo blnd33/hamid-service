@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { searchWords } from './words.js';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS employees (
@@ -61,37 +62,45 @@ CREATE TRIGGER IF NOT EXISTS movements_no_update BEFORE UPDATE ON movements
 BEGIN SELECT RAISE(ABORT, 'Movement history is permanent'); END;
 CREATE TRIGGER IF NOT EXISTS movements_no_delete BEFORE DELETE ON movements
 BEGIN SELECT RAISE(ABORT, 'Movement history is permanent'); END;
+`;
 
--- Words for the search bar. "Squashed" copies let CRV find CR-V.
-CREATE VIEW IF NOT EXISTS product_words AS
-SELECT id, code || ' ' || brand || ' ' || model || ' ' || year || ' ' || variant || ' '
-  || replace(replace(replace(replace(code, '-', ''), ' ', ''), '.', ''), '/', '') || ' '
-  || replace(replace(replace(replace(model, '-', ''), ' ', ''), '.', ''), '/', '') || ' '
-  || CASE position WHEN 'front' THEN 'front' ELSE 'rear back' END
-  || ' window windshield windscreen glass' AS words
-FROM window_products;
+// Raise this whenever server/words.js or the index changes, so existing stock files are re-indexed.
+const SEARCH_VERSION = 2;
+const SEARCH = `
+DROP TRIGGER IF EXISTS product_search_insert;
+DROP TRIGGER IF EXISTS product_search_update;
+DROP TRIGGER IF EXISTS product_search_delete;
+DROP TABLE IF EXISTS product_search;
+DROP VIEW IF EXISTS product_words;
 
-CREATE VIRTUAL TABLE IF NOT EXISTS product_search USING fts5(words, prefix = '1 2 3 4');
+CREATE VIEW product_words AS
+SELECT id, search_words(code, brand, model, year, position, variant) AS words FROM window_products;
+CREATE VIRTUAL TABLE product_search USING fts5(words, prefix = '1 2 3 4');
+INSERT INTO product_search (rowid, words) SELECT id, words FROM product_words;
 
-CREATE TRIGGER IF NOT EXISTS product_search_insert AFTER INSERT ON window_products
+CREATE TRIGGER product_search_insert AFTER INSERT ON window_products
 BEGIN
   INSERT INTO product_search (rowid, words) SELECT id, words FROM product_words WHERE id = new.id;
 END;
-CREATE TRIGGER IF NOT EXISTS product_search_update AFTER UPDATE ON window_products
+CREATE TRIGGER product_search_update AFTER UPDATE ON window_products
 BEGIN
   UPDATE product_search SET words = (SELECT words FROM product_words WHERE id = new.id) WHERE rowid = new.id;
 END;
-CREATE TRIGGER IF NOT EXISTS product_search_delete AFTER DELETE ON window_products
+CREATE TRIGGER product_search_delete AFTER DELETE ON window_products
 BEGIN
   DELETE FROM product_search WHERE rowid = old.id;
 END;
+PRAGMA user_version = ${SEARCH_VERSION};
 `;
 
 /** Opens the stock database, creating its tables on first use. */
 export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  db.function('search_words', { deterministic: true }, searchWords);
   db.exec(SCHEMA);
+  // The index only repeats product details, so it can be rebuilt without touching stock.
+  if (db.prepare('PRAGMA user_version').get().user_version !== SEARCH_VERSION) transaction(db, () => db.exec(SEARCH));
   return db;
 }
 
