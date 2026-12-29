@@ -39,7 +39,7 @@ test('word order, capitals and unfinished words do not matter', () => {
 });
 
 test('finds by each field alone', () => {
-  assert.equal(codes('toyota').length, 3);
+  assert.equal(codes('toyota').length, 4); // One of them was typed as تويوتا.
   assert.equal(codes('camry').length, 3);
   assert.deepEqual(codes('2018'), ['FRD-1']);
   assert.deepEqual(codes('front'), ['FRD-1', 'KUR-1', 'TOY-CAM-20-F']);
@@ -108,4 +108,16 @@ test('a stock file from the first version keeps its data and gains Arabic search
   assert.equal(findProducts(upgraded, { q: 'تويوتا' }).total, 0);
   upgraded.close();
   assert.equal(findProducts(openDb(file), { q: 'كيا' }).total, 1);
+});
+
+test('can be limited to one brand', () => {
+  assert.deepEqual(codes('', { brand: 'honda' }), ['HON-1']);
+  assert.deepEqual(codes('2020', { brand: 'Honda' }), ['HON-1']);
+});
+
+test('can be limited by stock level', () => {
+  assert.deepEqual(codes('', { stock: 'available' }), ['TOY-CAM-20-R']);
+  assert.deepEqual(codes('', { stock: 'low' }), []);
+  assert.ok(codes('', { stock: 'out' }).includes('HON-1'));
+  assert.equal(codes('', { stock: 'nonsense' }).length, codes('').length);
 });

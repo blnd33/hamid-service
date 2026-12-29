@@ -1,7 +1,11 @@
+import { ArrowRightFromLine, ArrowRightToLine, Barcode, Calendar, Car, Hash, Pencil, Plus, StickyNote, Tag, Tags } from 'lucide-react';
 import { useState } from 'react';
+import { BRANDS, findBrand } from '../locales/brands.js';
+import { normalize } from '../locales/normalize.js';
 import { api, newRequestId, useLoad, useSubmit } from './api.js';
-import { t } from './i18n.js';
-import { Dialog, ErrorNote, Field, FormButtons, NumberInput } from './parts.jsx';
+import { language, t } from './i18n.js';
+import { ACTION_ICON, BrandLogo, Dialog, ErrorNote, Field, FormButtons, NumberInput, GlassIcon, carName } from './parts.jsx';
+import { notify } from './toasts.jsx';
 
 const ACTION = {
   add: { title: () => t('action.addTitle'), button: () => t('action.add'), to: true },
@@ -33,14 +37,22 @@ export function StockDialog({ product, action, fromSectionId, onClose, onDone })
         requestId,
       },
     });
+    const place = (id) => (sections ?? []).find((s) => s.id === Number(id))?.name ?? product.locations.find((l) => l.sectionId === Number(id))?.section ?? '';
+    notify({
+      icon: ACTION_ICON[action],
+      title: t(`move.${action}`, { n: Number(quantity), from: place(from), to: place(to) }),
+      text: carName(product),
+      // Adding stock never needs a warning, even if the count is still small.
+      warning: action === 'add' || action === 'transfer' ? null : { out: t('stock.nowOut'), low: t('stock.onlyLeft', { count: updated.total }) }[updated.level],
+    });
     onDone(updated);
   });
 
   return (
-    <Dialog title={words.title()} onClose={onClose}>
+    <Dialog icon={ACTION_ICON[action]} title={words.title()} onClose={onClose}>
       <form onSubmit={submit}>
         {words.from && (
-          <Field label={t('action.fromLabel')}>
+          <Field icon={ArrowRightFromLine} label={t('action.fromLabel')}>
             <select required value={from} onChange={(e) => setFrom(e.target.value)}>
               <option value="">{t('action.choose')}</option>
               {product.locations.map((l) => (
@@ -52,7 +64,7 @@ export function StockDialog({ product, action, fromSectionId, onClose, onDone })
           </Field>
         )}
         {words.to && (
-          <Field label={t('action.toLabel')} hint={sections?.length === 0 ? t('action.noSections') : null}>
+          <Field icon={ArrowRightToLine} label={t('action.toLabel')} hint={sections?.length === 0 ? t('action.noSections') : null}>
             <select required value={to} onChange={(e) => setTo(e.target.value)}>
               <option value="">{t('action.choose')}</option>
               {sections
@@ -65,16 +77,42 @@ export function StockDialog({ product, action, fromSectionId, onClose, onDone })
             </select>
           </Field>
         )}
-        <Field label={t('product.quantity')}>
+        <Field icon={Hash} label={t('product.quantity')}>
           <NumberInput min={1} max={(words.from && held) || 100000} value={quantity} onChange={setQuantity} />
         </Field>
-        <Field label={action === 'remove' ? t('action.reason') : t('action.note')} hint={action === 'remove' ? t('action.reasonHint') : null}>
+        <Field icon={StickyNote} label={action === 'remove' ? t('action.reason') : t('action.note')} hint={action === 'remove' ? t('action.reasonHint') : null}>
           <input required={action === 'remove'} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
         <ErrorNote>{error ?? loadError}</ErrorNote>
-        <FormButtons busy={busy} label={words.button()} onCancel={onClose} />
+        <FormButtons busy={busy} icon={ACTION_ICON[action]} label={words.button()} onCancel={onClose} />
       </form>
     </Dialog>
+  );
+}
+
+/** Type a brand in either language, or tap its logo. */
+function BrandPicker({ value, onChange }) {
+  const chosen = findBrand(value);
+  const typed = normalize(value.trim());
+  const matches = chosen ? [chosen] : BRANDS.filter((b) => [b.en, b.ar, ...b.also].some((name) => normalize(name).startsWith(typed)));
+  return (
+    <>
+      <Field icon={Tag} label={t('product.brand')} hint={chosen ? null : t('product.brandHint')}>
+        <input required maxLength={80} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+      {matches.length > 0 && (
+        <ul className="picker" aria-label={t('product.brand')}>
+          {matches.map((b) => (
+            <li key={b.key}>
+              <button type="button" aria-pressed={b === chosen} onClick={() => onChange(b === chosen ? '' : b[language()])}>
+                <BrandLogo brand={b.en} />
+                {b[language()]}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -83,41 +121,43 @@ export function ProductDialog({ product, onClose, onDone }) {
   const bind = (name) => ({ value: values[name], onChange: (e) => setValues({ ...values, [name]: e.target.value }) });
   const { submit, busy, error } = useSubmit(async () => {
     const { code, brand, model, year, position, variant } = values;
-    onDone(
-      await api(product ? `/products/${product.id}` : '/products', {
+    const saved = await api(product ? `/products/${product.id}` : '/products', {
         method: product ? 'PUT' : 'POST',
         body: { code, brand, model, year: Number(year), position, variant },
-      }),
-    );
+      });
+    notify({ title: product ? t('toast.saved') : t('toast.added'), text: carName(saved) });
+    onDone(saved);
   });
   return (
-    <Dialog title={product ? t('product.edit') : t('product.add')} onClose={onClose}>
+    <Dialog icon={product ? Pencil : Plus} title={product ? t('product.edit') : t('product.add')} onClose={onClose}>
       <form onSubmit={submit}>
+        <BrandPicker value={values.brand} onChange={(brand) => setValues({ ...values, brand })} />
         <div className="pair">
-          <Field label={t('product.brand')}>
-            <input required maxLength={80} {...bind('brand')} />
-          </Field>
-          <Field label={t('product.model')}>
+          <Field icon={Car} label={t('product.model')}>
             <input required maxLength={80} {...bind('model')} />
           </Field>
-          <Field label={t('product.year')}>
+          <Field icon={Calendar} label={t('product.year')}>
             <NumberInput min={1900} max={2100} value={String(values.year)} onChange={(year) => setValues({ ...values, year })} />
           </Field>
-          <Field label={t('product.window')}>
-            <select {...bind('position')}>
-              <option value="front">{t('position.front')}</option>
-              <option value="rear">{t('position.rear')}</option>
-            </select>
-          </Field>
         </div>
-        <Field label={t('product.code')}>
+        <fieldset className="positions">
+          <legend>{t('product.window')}</legend>
+          {['front', 'rear'].map((position) => (
+            <label key={position}>
+              <input type="radio" name="position" value={position} checked={values.position === position} onChange={() => setValues({ ...values, position })} />
+              <GlassIcon position={position} />
+              {position === 'front' ? t('position.front') : t('position.rear')}
+            </label>
+          ))}
+        </fieldset>
+        <Field icon={Barcode} label={t('product.code')}>
           <input required maxLength={80} {...bind('code')} />
         </Field>
-        <Field label={t('product.variant')} hint={t('product.variantHint')}>
+        <Field icon={Tags} label={t('product.variant')} hint={t('product.variantHint')}>
           <input maxLength={80} {...bind('variant')} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={product ? t('form.save') : t('product.add')} onCancel={onClose} />
+        <FormButtons busy={busy} icon={product ? undefined : Plus} label={product ? t('form.save') : t('product.add')} onCancel={onClose} />
       </form>
     </Dialog>
   );

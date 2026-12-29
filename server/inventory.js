@@ -1,6 +1,7 @@
+import { findBrand } from '../locales/brands.js';
 import { transaction } from './db.js';
 import { Problem } from './problem.js';
-import { withLocations } from './search.js';
+import { STOCK_LEVEL, withLocations } from './search.js';
 
 const MAX_QUANTITY = 100_000;
 const ACTIONS = {
@@ -32,9 +33,11 @@ function checkProduct(input) {
   const year = Number(input.year);
   if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Problem(400, 'year');
   if (!['front', 'rear'].includes(input.position)) throw new Problem(400, 'position');
+  const code = text(input.code, 'code');
+  const brand = text(input.brand, 'brand');
   return [
-    text(input.code, 'code'),
-    text(input.brand, 'brand'),
+    code,
+    findBrand(brand)?.en ?? brand,
     text(input.model, 'model'),
     year,
     input.position,
@@ -69,6 +72,16 @@ export function getProduct(db, id) {
   const row = db.prepare('SELECT id, code, brand, model, year, position, variant FROM window_products WHERE id = ?').get(id);
   if (!row) throw new Problem(404, 'noProduct');
   return withLocations(db, [row])[0];
+}
+
+export function listBrands(db) {
+  return db
+    .prepare(
+      `SELECT p.brand, count(DISTINCT p.id) AS windows, coalesce(sum(l.quantity), 0) AS pieces
+       FROM window_products p LEFT JOIN inventory_locations l ON l.product_id = p.id
+       GROUP BY p.brand ORDER BY windows DESC, p.brand`,
+    )
+    .all();
 }
 
 // Sections
@@ -171,7 +184,7 @@ export function listMovements(db, { productId, before, limit = 50 }) {
 }
 
 export function summary(db) {
-  const empty = 'FROM window_products p WHERE NOT EXISTS (SELECT 1 FROM inventory_locations l WHERE l.product_id = p.id AND l.quantity > 0)';
+  const empty = `FROM window_products p WHERE ${STOCK_LEVEL.out}`;
   return {
     pieces: db.prepare('SELECT coalesce(sum(quantity), 0) AS n FROM inventory_locations').get().n,
     products: db.prepare('SELECT count(*) AS n FROM window_products').get().n,
@@ -181,6 +194,7 @@ export function summary(db) {
          WHERE action = 'sell' AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', 'localtime', 'start of day', 'utc')`,
       )
       .get().n,
+    low: db.prepare(`SELECT count(*) AS n FROM window_products p WHERE ${STOCK_LEVEL.low}`).get().n,
     outOfStock: {
       total: db.prepare(`SELECT count(*) AS n ${empty}`).get().n,
       items: db.prepare(`SELECT p.id, p.code, p.brand, p.model, p.year, p.position, p.variant ${empty} ORDER BY p.brand, p.model, p.year DESC LIMIT 8`).all(),

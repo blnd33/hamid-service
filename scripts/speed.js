@@ -25,11 +25,11 @@ const login = await fetch(`${base}/login`, { method: 'POST', headers: { 'content
 const cookie = login.headers.get('set-cookie').split(';')[0];
 
 let slowest = 0;
-for (const q of ['Toyota Camry 2020 Rear', 'تويوتا كامري 2020 خلفي', 't', 'toyota', '2020', 'rear', 'TOY-CAM-20-R', 'crv', 'nothing like this', '']) {
+for (const q of ['Toyota Camry 2020 Rear', 'تويوتا كامري 2020 خلفي', 't', 'toyota', '2020', 'rear', 'TOY-CAM-20-R', 'crv', 'nothing like this', '', '&stock=low']) {
   const times = [];
   for (let i = 0; i < 20; i++) {
     const start = performance.now();
-    const res = await fetch(`${base}/products?q=${encodeURIComponent(q)}`, { headers: { cookie } });
+    const res = await fetch(`${base}/products?q=${q.startsWith('&') ? q : encodeURIComponent(q)}`, { headers: { cookie } });
     var { total } = await res.json();
     times.push(performance.now() - start);
   }

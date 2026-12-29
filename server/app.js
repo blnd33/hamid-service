@@ -79,10 +79,12 @@ export function createApp(db) {
   });
 
   api.get('/products', (req, res) => {
-    const { q, sectionId, limit, offset } = req.query;
+    const { q, sectionId, brand, stock, limit, offset } = req.query;
     res.json(findProducts(db, {
       q: typeof q === 'string' ? q : '',
       sectionId: whole(sectionId),
+      brand: typeof brand === 'string' ? brand : undefined,
+      stock: typeof stock === 'string' ? stock : undefined,
       limit: whole(limit, 20, 100),
       offset: whole(offset, 0),
     }));
@@ -98,6 +100,7 @@ export function createApp(db) {
     const { productId, before, limit } = req.query;
     res.json(inventory.listMovements(db, { productId: whole(productId), before: whole(before), limit: whole(limit, 50, 100) }));
   });
+  api.get('/brands', (_req, res) => res.json(inventory.listBrands(db)));
   api.get('/summary', (_req, res) => res.json(inventory.summary(db)));
 
   // Owner only
@@ -125,7 +128,7 @@ export function createApp(db) {
   if (existsSync(dist)) {
     app.use(express.static(dist));
     // A missing file must be a 404, never the page, or devices would store the page as that file.
-    app.use(['/assets', '/icons'], (_req, res) => res.sendStatus(404));
+    app.use(['/assets', '/icons', '/brands'], (_req, res) => res.sendStatus(404));
     app.get('/{*splat}', (_req, res) => res.sendFile('index.html', { root: dist }));
   }
 

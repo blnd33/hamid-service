@@ -47,3 +47,10 @@ Total stock is always summed from `inventory_locations`; it is never stored.
 - **App:** a manifest, icons made from the front-glass logo, and a service worker that stores only the app itself, never stock.
 - **Limit:** browsers require https for a full install except on the shop computer itself.
 - **Port:** 4300, because 4000 was already used by another program on this computer.
+
+## Added later on 2026-12-29: icons, alerts and brands
+
+- **Icons:** one icon set (Lucide) rather than emoji, which look different on every device.
+- **Alerts:** a message confirms every change, with a warning when a sale leaves 2 or fewer. The dashboard counts low and out-of-stock windows and links to them.
+- **Brands:** 55 known brands with Arabic names, 49 with logos. A known brand is saved under its English name however it is typed, so one brand is never split in two.
+- **Phones:** the menu is a tab bar at the bottom.

@@ -1,6 +1,7 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/noto-sans-arabic/wdth.css';
 import './styles.css';
+import { History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, User, Users, Warehouse } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
@@ -8,14 +9,16 @@ import { api } from './api.js';
 import { language, setLanguage, t } from './i18n.js';
 import { InstallButton } from './install.jsx';
 import { Dashboard, Employees, History, Inventory, Product, Sections, SignIn } from './pages.jsx';
-import { ErrorNote } from './parts.jsx';
+import { ErrorNote, GlassIcon } from './parts.jsx';
 import { SearchBar } from './SearchBar.jsx';
+import { Toasts } from './toasts.jsx';
 
 const Tools = ({ onLanguage }) => (
   <>
     <InstallButton />
     <button lang={language() === 'ar' ? 'en' : 'ar'} onClick={onLanguage}>
-      {language() === 'ar' ? 'English' : 'العربية'}
+      <Languages />
+      <span>{language() === 'ar' ? 'English' : 'العربية'}</span>
     </button>
   </>
 );
@@ -27,7 +30,12 @@ function Root() {
     setLanguage(current === 'ar' ? 'en' : 'ar');
     setCurrent(language());
   };
-  return <App key={current} onLanguage={toggle} />;
+  return (
+    <>
+      <App key={current} onLanguage={toggle} />
+      <Toasts />
+    </>
+  );
 }
 
 function App({ onLanguage }) {
@@ -53,7 +61,10 @@ function App({ onLanguage }) {
     return error ? (
       <main className="sign-in">
         <ErrorNote>{error}</ErrorNote>
-        <button onClick={refresh}>{t('app.tryAgain')}</button>
+        <button onClick={refresh}>
+          <RefreshCw />
+          {t('app.tryAgain')}
+        </button>
       </main>
     ) : null;
   const me = session.employee;
@@ -73,18 +84,25 @@ function App({ onLanguage }) {
       <header className="bar">
         <div className="bar-top">
           <Link className="brand" to="/">
+            <GlassIcon position="front" />
             Hamid Service
           </Link>
           <nav aria-label={t('nav.main')}>
-            <NavLink to="/" end>{t('nav.dashboard')}</NavLink>
-            <NavLink to="/inventory">{t('nav.inventory')}</NavLink>
-            <NavLink to="/sections">{t('nav.sections')}</NavLink>
-            <NavLink to="/history">{t('nav.history')}</NavLink>
-            {isOwner && <NavLink to="/employees">{t('nav.employees')}</NavLink>}
+            <NavLink to="/" end><LayoutDashboard />{t('nav.dashboard')}</NavLink>
+            <NavLink to="/inventory"><Package />{t('nav.inventory')}</NavLink>
+            <NavLink to="/sections"><Warehouse />{t('nav.sections')}</NavLink>
+            <NavLink to="/history"><HistoryIcon />{t('nav.history')}</NavLink>
+            {isOwner && <NavLink to="/employees"><Users />{t('nav.employees')}</NavLink>}
           </nav>
           <span className="who">
-            <bdi>{me.name}</bdi>
-            <button onClick={signOut}>{t('app.signOut')}</button>
+            <span className="me">
+              <User />
+              <bdi>{me.name}</bdi>
+            </span>
+            <button onClick={signOut}>
+              <LogOut className="turns" />
+              <span className="word">{t('app.signOut')}</span>
+            </button>
             <Tools onLanguage={onLanguage} />
           </span>
         </div>

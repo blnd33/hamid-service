@@ -1,3 +1,4 @@
+import { Check, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { t } from './i18n.js';
 import { Dialog } from './parts.jsx';
@@ -37,13 +38,17 @@ export function InstallButton() {
   };
   return (
     <>
-      <button onClick={install}>{t('install.button')}</button>
+      <button onClick={install}>
+        <Download />
+        <span className="word">{t('install.button')}</span>
+      </button>
       {helping && (
-        <Dialog title={t('install.title')} onClose={() => setHelping(false)}>
+        <Dialog icon={Download} title={t('install.title')} onClose={() => setHelping(false)}>
           <p>{{ ios: t('install.ios'), android: t('install.android'), desktop: t('install.desktop') }[device()]}</p>
           {!window.isSecureContext && <p className="quiet">{t('install.insecure')}</p>}
           <div className="buttons">
             <button className="primary" onClick={() => setHelping(false)}>
+              <Check />
               {t('install.close')}
             </button>
           </div>

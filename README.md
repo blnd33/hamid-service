@@ -13,7 +13,13 @@ Leave the window open while the shop is working. Other computers and phones on t
 
 ## Arabic and English
 
-The button at the top switches language, and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. The Arabic car names are listed in `server/arabic-names.js`; add any that are missing, then raise `SEARCH_VERSION` in `server/db.js`.
+The button at the top switches language, and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. Car brands are listed in `locales/brands.js` and Arabic model names in `server/arabic-names.js`; add any that are missing, then raise `SEARCH_VERSION` in `server/db.js`.
+
+## Brands and low stock
+
+Known brands show their logo; the rest show their first letters. To add a logo, put a square `.webp` in `web/public/brands` and move the brand to the list with logos in `locales/brands.js`. Logos are trademarks of their owners, see `web/public/brands/LICENSES.txt`.
+
+A window counts as running low at 2 pieces or fewer. Change `LOW_STOCK` in `server/search.js` for a different number.
 
 ## Install it as an app
 

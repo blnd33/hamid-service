@@ -1,33 +1,81 @@
+import {
+  Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, LogIn, Package, PackagePlus, PackageSearch, PackageX,
+  Pencil, Plus, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Users, Warehouse,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useLoad, useSubmit } from './api.js';
 import { ProductDialog, StockDialog } from './forms.jsx';
 import { t } from './i18n.js';
-import { Availability, Dialog, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, carName, pieces, windowName } from './parts.jsx';
+import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, brandName, carName, pieces, windowName } from './parts.jsx';
+import { notify } from './toasts.jsx';
 
 export function Dashboard() {
   const { data: s, error } = useLoad('/summary');
   const { data: sections } = useLoad('/sections');
   const { data: moves } = useLoad('/movements?limit=8');
+  const { data: brands } = useLoad('/brands');
   if (!s) return <ErrorNote>{error}</ErrorNote>;
   return (
     <>
       <h1>
-        {t('home.title', { pieces: pieces(s.pieces), windows: t('windows', { count: s.products }) })}
+        <LayoutDashboard />
+        {t('nav.dashboard')}
       </h1>
-      <p className="quiet">{s.soldToday ? t('home.sold', { pieces: pieces(s.soldToday) }) : t('home.soldNone')}</p>
-      {sections && <Racks sections={sections} />}
+      <ul className="stats">
+        <Stat icon={Boxes} label={t('stat.pieces')} value={s.pieces} to="/inventory" />
+        <Stat icon={Car} label={t('stat.windows')} value={s.products} to="/inventory" />
+        <Stat icon={ShoppingCart} label={t('stat.sold')} value={s.soldToday} to="/history" />
+        <Stat icon={TriangleAlert} label={t('stat.low')} value={s.low} to="/inventory?stock=low" alert="low" />
+        <Stat icon={PackageX} label={t('stock.out')} value={s.outOfStock.total} to="/inventory?stock=out" alert="out" />
+      </ul>
+      {brands?.length > 0 && (
+        <section>
+          <h2>
+            <LayoutGrid />
+            {t('home.brands')}
+          </h2>
+          <ul className="brands">
+            {brands.map((b) => (
+              <li key={b.brand}>
+                <Link to={`/inventory?brand=${encodeURIComponent(b.brand)}`}>
+                  <BrandLogo brand={b.brand} />
+                  <strong>
+                    <bdi>{brandName(b.brand)}</bdi>
+                  </strong>
+                  <span className="quiet">{pieces(b.pieces)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {sections && (
+        <section>
+          <h2>
+            <Warehouse />
+            {t('nav.sections')}
+          </h2>
+          <Racks sections={sections} />
+        </section>
+      )}
       <div className="columns">
         <section>
-          <h2>{t('home.latest')}</h2>
-          {moves?.length ? <Movements items={moves} /> : <p className="empty">{t('move.none')}</p>}
+          <h2>
+            <HistoryIcon />
+            {t('home.latest')}
+          </h2>
+          {moves?.length ? <Movements items={moves} /> : <Empty icon={HistoryIcon}>{t('move.none')}</Empty>}
         </section>
         <section>
-          <h2>{s.outOfStock.total ? t('home.outCount', { count: s.outOfStock.total }) : t('stock.out')}</h2>
+          <h2>
+            <PackageX />
+            {s.outOfStock.total ? t('home.outCount', { count: s.outOfStock.total }) : t('stock.out')}</h2>
           {s.outOfStock.total ? (
             <ul className="plain">
               {s.outOfStock.items.map((p) => (
                 <li key={p.id}>
+                  <BrandLogo brand={p.brand} />
                   <Link to={`/products/${p.id}`}>
                     <ProductName product={p} />
                   </Link>
@@ -35,11 +83,23 @@ export function Dashboard() {
               ))}
             </ul>
           ) : (
-            <p className="empty">{t('home.allIn')}</p>
+            <Empty icon={CircleCheck}>{t('home.allIn')}</Empty>
           )}
         </section>
       </div>
     </>
+  );
+}
+
+function Stat({ icon: Icon, label, value, to, alert }) {
+  return (
+    <li className={value && alert ? `stat ${alert}` : 'stat'}>
+      <Link to={to}>
+        <Icon />
+        <b>{value.toLocaleString('en')}</b>
+        <span>{label}</span>
+      </Link>
+    </li>
   );
 }
 
@@ -48,14 +108,15 @@ function Racks({ sections, onRename }) {
   const most = Math.max(1, ...sections.map((s) => s.pieces));
   if (!sections.length)
     return (
-      <p className="empty">
+      <Empty icon={Warehouse}>
         <Link to="/sections">{t('sections.none')}</Link>
-      </p>
+      </Empty>
     );
   return (
     <ul className="racks">
       {sections.map((s) => (
         <li key={s.id}>
+          <Warehouse />
           <Link to={`/inventory?section=${s.id}`}>
             <bdi>{s.name}</bdi>
           </Link>
@@ -63,7 +124,9 @@ function Racks({ sections, onRename }) {
             <span style={{ width: `${(s.pieces / most) * 100}%` }} />
           </span>
           <span className="rack-count">{pieces(s.pieces)}</span>
-          {onRename && <button onClick={() => onRename(s)}>{t('section.rename')}</button>}
+          {onRename && <button onClick={() => onRename(s)}>
+              <Pencil />
+              {t('section.rename')}</button>}
         </li>
       ))}
     </ul>
@@ -79,23 +142,48 @@ export function Inventory() {
   const { data: sections } = useLoad('/sections');
   const q = params.get('q') ?? '';
   const section = params.get('section') ?? '';
+  const brand = params.get('brand') ?? '';
+  const stock = params.get('stock') ?? '';
+  const { data: brands } = useLoad('/brands');
   const page = Math.max(0, Number.parseInt(params.get('page'), 10) || 0);
-  const query = new URLSearchParams({ q, limit: PAGE, offset: page * PAGE, ...(section && { sectionId: section }) });
+  const query = new URLSearchParams({ q, limit: PAGE, offset: page * PAGE, ...(section && { sectionId: section }), ...(brand && { brand }), ...(stock && { stock }) });
   const { data, error } = useLoad(`/products?${query}`);
   const change = (next) => {
-    const all = { q, section, page: '', ...next };
+    const all = { q, section, brand, stock, page: '', ...next };
     setParams(Object.fromEntries(Object.entries(all).filter(([, v]) => v)));
   };
   return (
     <>
       <header className="heading">
-        <h1>{q ? t('inventory.matches', { query: q }) : t('inventory.title')}</h1>
+        <h1>
+          {brand ? <BrandLogo brand={brand} /> : <Package />}
+          {q ? t('inventory.matches', { query: q }) : brand ? brandName(brand) : t('inventory.title')}
+        </h1>
         <button className="primary" onClick={() => setAdding(true)}>
+          <Plus />
           {t('product.add')}
         </button>
       </header>
       <div className="filters">
-        <Field label={t('inventory.section')}>
+        <Field icon={Car} label={t('product.brand')}>
+          <select value={brand} onChange={(e) => change({ brand: e.target.value })}>
+            <option value="">{t('inventory.allBrands')}</option>
+            {brands?.map((b) => (
+              <option key={b.brand} value={b.brand}>
+                {brandName(b.brand)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field icon={CircleCheck} label={t('inventory.stock')}>
+          <select value={stock} onChange={(e) => change({ stock: e.target.value })}>
+            <option value="">{t('inventory.anyStock')}</option>
+            <option value="available">{t('stock.available')}</option>
+            <option value="low">{t('stock.low')}</option>
+            <option value="out">{t('stock.out')}</option>
+          </select>
+        </Field>
+        <Field icon={Warehouse} label={t('inventory.section')}>
           <select value={section} onChange={(e) => change({ section: e.target.value })}>
             <option value="">{t('inventory.allSections')}</option>
             {sections?.map((s) => (
@@ -105,7 +193,12 @@ export function Inventory() {
             ))}
           </select>
         </Field>
-        {q && <button onClick={() => change({ q: '' })}>{t('inventory.clear')}</button>}
+        {(q || section || brand || stock) && (
+          <button onClick={() => change({ q: '', section: '', brand: '', stock: '' })}>
+            <FilterX />
+            {t('inventory.clear')}
+          </button>
+        )}
         {data && (
           <span className="quiet">{t('windows', { count: data.total })}</span>
         )}
@@ -120,10 +213,11 @@ export function Inventory() {
           </li>
         ))}
       </ul>
-      {data?.total === 0 && <p className="empty">{q || section ? t('inventory.noneHere') : t('inventory.none')}</p>}
+      {data?.total === 0 && <Empty icon={PackageSearch}>{q || section || brand || stock ? t('inventory.noneHere') : t('inventory.none')}</Empty>}
       {data?.total > PAGE && (
         <nav className="pager" aria-label={t('inventory.pages')}>
           <button disabled={!page} onClick={() => change({ page: String(page - 1 || '') })}>
+            <ChevronLeft className="turns" />
             {t('inventory.previous')}
           </button>
           <span>
@@ -131,6 +225,7 @@ export function Inventory() {
           </span>
           <button disabled={(page + 1) * PAGE >= data.total} onClick={() => change({ page: String(page + 1) })}>
             {t('inventory.next')}
+            <ChevronRight className="turns" />
           </button>
         </nav>
       )}
@@ -154,6 +249,7 @@ export function Product() {
   return (
     <>
       <header className="heading product">
+        <BrandLogo brand={p.brand} />
         <GlassIcon position={p.position} />
         <div>
           <h1>
@@ -166,11 +262,16 @@ export function Product() {
             </span>
           </p>
         </div>
-        <button onClick={() => setDialog({ edit: true })}>{t('product.editButton')}</button>
+        <button onClick={() => setDialog({ edit: true })}>
+          <Pencil />
+          {t('product.editButton')}
+        </button>
       </header>
       <ErrorNote>{error}</ErrorNote>
       <table className="stock">
-        <caption>{t('product.stored')}</caption>
+        <caption>
+          <Warehouse /> {t('product.stored')}
+        </caption>
         <thead>
           <tr>
             <th scope="col">{t('inventory.section')}</th>
@@ -188,11 +289,15 @@ export function Product() {
               </th>
               <td>{l.quantity}</td>
               <td className="buttons">
-                {[['sell', t('action.sell')], ['transfer', t('action.transfer')], ['remove', t('action.remove')]].map(([action, label]) => (
+                {[['sell', t('action.sell')], ['transfer', t('action.transfer')], ['remove', t('action.remove')]].map(([action, label]) => {
+                  const Icon = ACTION_ICON[action];
+                  return (
                   <button key={action} aria-label={t('action.from', { action: label, section: l.section })} onClick={() => setDialog({ action, from: l.sectionId })}>
+                    <Icon />
                     {label}
                   </button>
-                ))}
+                  );
+                })}
               </td>
             </tr>
           ))}
@@ -202,16 +307,20 @@ export function Product() {
             <th scope="row">{t('product.total')}</th>
             <td>{p.total}</td>
             <td className="buttons">
-              <Availability total={p.total} />
+              <Availability level={p.level} />
               <button className="primary" onClick={() => setDialog({ action: 'add' })}>
+                <PackagePlus />
                 {t('action.addTitle')}
               </button>
             </td>
           </tr>
         </tfoot>
       </table>
-      <h2>{t('product.history')}</h2>
-      {moves?.length ? <Movements items={moves} showProduct={false} /> : <p className="empty">{t('product.noHistory')}</p>}
+      <h2>
+        <HistoryIcon />
+        {t('product.history')}
+      </h2>
+      {moves?.length ? <Movements items={moves} showProduct={false} /> : <Empty icon={HistoryIcon}>{t('product.noHistory')}</Empty>}
       {dialog?.action && <StockDialog product={p} action={dialog.action} fromSectionId={dialog.from} onClose={close} onDone={done} />}
       {dialog?.edit && <ProductDialog product={p} onClose={close} onDone={done} />}
     </>
@@ -231,9 +340,12 @@ export function History() {
   });
   return (
     <>
-      <h1>{t('product.history')}</h1>
+      <h1>
+        <HistoryIcon />
+        {t('product.history')}
+      </h1>
       <ErrorNote>{error ?? more.error}</ErrorNote>
-      {data?.length === 0 ? <p className="empty">{t('move.none')}</p> : <Movements items={items} />}
+      {data?.length === 0 ? <Empty icon={HistoryIcon}>{t('move.none')}</Empty> : <Movements items={items} />}
       {data?.length === 50 && !ended && (
         <button onClick={more.submit} disabled={more.busy}>
           {t('history.older')}
@@ -249,9 +361,13 @@ export function Sections({ isOwner }) {
   return (
     <>
       <header className="heading">
-        <h1>{t('nav.sections')}</h1>
+        <h1>
+          <Warehouse />
+          {t('nav.sections')}
+        </h1>
         {isOwner && (
           <button className="primary" onClick={() => setEditing({ name: '' })}>
+            <Plus />
             {t('section.add')}
           </button>
         )}
@@ -276,12 +392,13 @@ function SectionDialog({ section, onClose, onDone }) {
   const [name, setName] = useState(section.name);
   const { submit, busy, error } = useSubmit(async () => {
     await api(section.id ? `/sections/${section.id}` : '/sections', { method: section.id ? 'PUT' : 'POST', body: { name } });
+    notify({ title: section.id ? t('toast.saved') : t('toast.sectionAdded'), text: name });
     onDone();
   });
   return (
-    <Dialog title={section.id ? t('section.renameTitle') : t('section.add')} onClose={onClose}>
+    <Dialog icon={Warehouse} title={section.id ? t('section.renameTitle') : t('section.add')} onClose={onClose}>
       <form onSubmit={submit}>
-        <Field label={t('section.name')}>
+        <Field icon={Warehouse} label={t('section.name')}>
           <input required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
@@ -299,6 +416,7 @@ export function Employees({ me }) {
     setSwitchError(null);
     try {
       await api(`/employees/${e.id}`, { method: 'PUT', body: { active: !e.active } });
+      notify({ title: e.active ? t('toast.off', { name: e.name }) : t('toast.on', { name: e.name }) });
       reload();
     } catch (problem) {
       setSwitchError(problem.message);
@@ -307,8 +425,12 @@ export function Employees({ me }) {
   return (
     <>
       <header className="heading">
-        <h1>{t('nav.employees')}</h1>
+        <h1>
+          <Users />
+          {t('nav.employees')}
+        </h1>
         <button className="primary" onClick={() => setDialog({})}>
+          <UserPlus />
           {t('employee.add')}
         </button>
       </header>
@@ -316,13 +438,19 @@ export function Employees({ me }) {
       <ul className="people">
         {data?.map((e) => (
           <li key={e.id}>
+            {e.role === 'owner' ? <Shield /> : e.active ? <User /> : <UserX />}
             <span>
               <strong>
                 <bdi>{e.name}</bdi>
               </strong> <span className="quiet">{e.role === 'owner' ? t('employee.owner') : e.active ? t('employee.on') : t('employee.off')}</span>
             </span>
-            <button onClick={() => setDialog(e)}>{t('employee.changePassword')}</button>
-            {e.id !== me.id && <button onClick={() => setActive(e)}>{e.active ? t('employee.switchOff') : t('employee.switchOn')}</button>}
+            <button onClick={() => setDialog(e)}>
+              <KeyRound />
+              {t('employee.changePassword')}
+            </button>
+            {e.id !== me.id && <button onClick={() => setActive(e)}>
+                {e.active ? <UserX /> : <UserCheck />}
+                {e.active ? t('employee.switchOff') : t('employee.switchOn')}</button>}
           </li>
         ))}
       </ul>
@@ -347,17 +475,18 @@ function EmployeeDialog({ employee, isMe, onClose, onDone }) {
   const { submit, busy, error } = useSubmit(async () => {
     if (employee.id) await api(`/employees/${employee.id}`, { method: 'PUT', body: { password } });
     else await api('/employees', { method: 'POST', body: { name, password } });
+    notify({ title: employee.id ? t('toast.password') : t('toast.employeeAdded'), text: employee.name ?? name });
     onDone();
   });
   return (
-    <Dialog title={employee.id ? t('employee.changeFor', { name: employee.name }) : t('employee.add')} onClose={onClose}>
+    <Dialog icon={employee.id ? KeyRound : UserPlus} title={employee.id ? t('employee.changeFor', { name: employee.name }) : t('employee.add')} onClose={onClose}>
       <form onSubmit={submit}>
         {!employee.id && (
-          <Field label={t('name')}>
+          <Field icon={User} label={t('name')}>
             <input required maxLength={60} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
         )}
-        <Field label={t('password')} hint={`${t('passwordHint', { min: 8 })} ${isMe ? t('employee.signInAgain') : ''}`}>
+        <Field icon={Lock} label={t('password')} hint={`${t('passwordHint', { min: 8 })} ${isMe ? t('employee.signInAgain') : ''}`}>
           <input type="password" required minLength={8} maxLength={200} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
@@ -380,14 +509,14 @@ export function SignIn({ needsSetup, onDone }) {
       <h1>Hamid Service</h1>
       <p>{needsSetup ? t('signIn.setup') : t('signIn.intro')}</p>
       <form onSubmit={submit}>
-        <Field label={t('name')}>
+        <Field icon={User} label={t('name')}>
           <input required autoFocus maxLength={60} autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label={t('password')} hint={needsSetup ? t('passwordHint', { min: 8 }) : null}>
+        <Field icon={Lock} label={t('password')} hint={needsSetup ? t('passwordHint', { min: 8 }) : null}>
           <input type="password" required minLength={needsSetup ? 8 : undefined} maxLength={200} autoComplete={needsSetup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
         </Field>
         <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} label={needsSetup ? t('signIn.create') : t('signIn.button')} />
+        <FormButtons busy={busy} icon={needsSetup ? UserPlus : LogIn} label={needsSetup ? t('signIn.create') : t('signIn.button')} />
       </form>
     </main>
   );

@@ -1,4 +1,13 @@
-import { normalize } from './words.js';
+import { normalize } from '../locales/normalize.js';
+
+/** At this many pieces or fewer, a window counts as running low. */
+export const LOW_STOCK = 2;
+const HELD = '(SELECT coalesce(sum(l.quantity), 0) FROM inventory_locations l WHERE l.product_id = p.id)';
+export const STOCK_LEVEL = {
+  available: `${HELD} > ${LOW_STOCK}`,
+  low: `${HELD} BETWEEN 1 AND ${LOW_STOCK}`,
+  out: `${HELD} = 0`,
+};
 
 /** Turns what someone typed into a safe full-text query: every word must match, in any order. */
 function toMatch(q) {
@@ -14,7 +23,7 @@ function toMatch(q) {
 }
 
 /** Finds products with their total stock and every section that holds them. */
-export function findProducts(db, { q = '', sectionId, limit = 20, offset = 0 } = {}) {
+export function findProducts(db, { q = '', sectionId, brand, stock, limit = 20, offset = 0 } = {}) {
   const where = [];
   const params = [];
   if (q.trim()) {
@@ -27,6 +36,11 @@ export function findProducts(db, { q = '', sectionId, limit = 20, offset = 0 } =
     where.push('p.id IN (SELECT product_id FROM inventory_locations WHERE section_id = ? AND quantity > 0)');
     params.push(sectionId);
   }
+  if (brand) {
+    where.push('p.brand = ?');
+    params.push(brand);
+  }
+  if (Object.hasOwn(STOCK_LEVEL, stock ?? '')) where.push(STOCK_LEVEL[stock]);
   const from = `FROM window_products p ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`;
   const { total } = db.prepare(`SELECT count(*) AS total ${from}`).get(...params);
   const rows = db
@@ -38,7 +52,7 @@ export function findProducts(db, { q = '', sectionId, limit = 20, offset = 0 } =
   return { items: withLocations(db, rows), total };
 }
 
-/** Adds `locations` and the summed `total` to product rows. */
+/** Adds `locations`, the summed `total` and the stock `level` to product rows. */
 export function withLocations(db, products) {
   const byId = new Map(products.map((p) => [p.id, { ...p, total: 0, locations: [] }]));
   const rows = db
@@ -54,5 +68,6 @@ export function withLocations(db, products) {
     product.locations.push(location);
     product.total += location.quantity;
   }
+  for (const product of byId.values()) product.level = !product.total ? 'out' : product.total <= LOW_STOCK ? 'low' : 'available';
   return [...byId.values()];
 }

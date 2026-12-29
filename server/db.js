@@ -65,7 +65,7 @@ BEGIN SELECT RAISE(ABORT, 'Movement history is permanent'); END;
 `;
 
 // Raise this whenever server/words.js or the index changes, so existing stock files are re-indexed.
-const SEARCH_VERSION = 2;
+const SEARCH_VERSION = 3;
 const SEARCH = `
 DROP TRIGGER IF EXISTS product_search_insert;
 DROP TRIGGER IF EXISTS product_search_update;

@@ -1,8 +1,9 @@
+import { Search, SearchX } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useLoad } from './api.js';
 import { t } from './i18n.js';
-import { ErrorNote, ProductLine } from './parts.jsx';
+import { Empty, ErrorNote, ProductLine } from './parts.jsx';
 
 /** The search on every page. Answers while typing; arrow keys and Enter open a result. */
 export function SearchBar() {
@@ -64,6 +65,7 @@ export function SearchBar() {
   const showing = open && Boolean(query);
   return (
     <form className="search" role="search" ref={box} onSubmit={onSubmit}>
+      <Search className="search-icon" />
       <input
         ref={input}
         type="search"
@@ -98,7 +100,7 @@ export function SearchBar() {
               </li>
             ))}
           </ul>
-          {upToDate && !error && data.total === 0 && <p className="empty">{t('search.none', { query })}</p>}
+          {upToDate && !error && data.total === 0 && <Empty icon={SearchX}>{t('search.none', { query })}</Empty>}
           {data && data.total > items.length && (
             <button type="button" className="all" onClick={showAll}>
               {t('search.all', { count: data.total })}

@@ -1,7 +1,35 @@
 import { useEffect, useRef } from 'react';
+import { ArrowLeftRight, Check, CircleAlert, CircleCheck, CircleX, PackageMinus, PackagePlus, ShoppingCart, TriangleAlert, Warehouse, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
-import { dateTime, t } from './i18n.js';
+import { findBrand } from '../locales/brands.js';
+import { dateTime, language, t } from './i18n.js';
+
+export const ACTION_ICON = { add: PackagePlus, sell: ShoppingCart, transfer: ArrowLeftRight, remove: PackageMinus };
+const LEVEL = {
+  available: { icon: CircleCheck, text: () => t('stock.available') },
+  low: { icon: TriangleAlert, text: () => t('stock.low') },
+  out: { icon: CircleX, text: () => t('stock.out') },
+};
+
+export const brandName = (brand) => findBrand(brand)?.[language()] ?? brand;
+
+/** The brand's logo, or its first letters when there is none. */
+export function BrandLogo({ brand }) {
+  const known = findBrand(brand);
+  return (
+    <span className="logo" aria-hidden="true">
+      {known?.logo ? <img src={`/brands/${known.key}.webp`} alt="" loading="lazy" /> : <span>{brand.slice(0, 2)}</span>}
+    </span>
+  );
+}
+
+export const Empty = ({ icon: Icon, children }) => (
+  <div className="empty">
+    <Icon />
+    <p>{children}</p>
+  </div>
+);
 
 export const carName = (p) => `${p.brand} ${p.model} ${p.year}`;
 const withVariant = (p, name) => name + (p.variant && t('comma') + p.variant);
@@ -29,8 +57,14 @@ export function GlassIcon({ position }) {
   );
 }
 
-export function Availability({ total }) {
-  return <span className={total ? 'available' : 'out'}>{total ? t('stock.available') : t('stock.out')}</span>;
+export function Availability({ level }) {
+  const { icon: Icon, text } = LEVEL[level];
+  return (
+    <span className={`level ${level}`}>
+      <Icon />
+      {text()}
+    </span>
+  );
 }
 
 export function Locations({ locations }) {
@@ -39,6 +73,7 @@ export function Locations({ locations }) {
     <ul className="tags" aria-label={t('stock.sections')}>
       {locations.map((l) => (
         <li key={l.sectionId}>
+          <Warehouse />
           <bdi>{l.section}</bdi> <b>{l.quantity}</b>
         </li>
       ))}
@@ -50,7 +85,10 @@ export function Locations({ locations }) {
 export function ProductLine({ product: p }) {
   return (
     <>
-      <GlassIcon position={p.position} />
+      <span className="line-art">
+        <BrandLogo brand={p.brand} />
+        <GlassIcon position={p.position} />
+      </span>
       <span className="line-name">
         <strong>
           <bdi>{carName(p)}</bdi>
@@ -63,7 +101,7 @@ export function ProductLine({ product: p }) {
       <Locations locations={p.locations} />
       <span className="line-total">
         <b>{p.total}</b>
-        <Availability total={p.total} />
+        <Availability level={p.level} />
       </span>
     </>
   );
@@ -89,11 +127,21 @@ function MoveSentence({ move }) {
   );
 }
 
+function ActionBadge({ action }) {
+  const Icon = ACTION_ICON[action];
+  return (
+    <span className={`badge move-${action}`}>
+      <Icon />
+    </span>
+  );
+}
+
 export function Movements({ items, showProduct = true }) {
   return (
     <ul className="movements">
       {items.map((m) => (
-        <li key={m.id} className={`move-${m.action}`}>
+        <li key={m.id}>
+          <ActionBadge action={m.action} />
           <div>
             <MoveSentence move={m} />
             {showProduct && (
@@ -114,10 +162,13 @@ export function Movements({ items, showProduct = true }) {
   );
 }
 
-export function Field({ label, hint, children }) {
+export function Field({ label, icon: Icon, hint, children }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>
+        {Icon && <Icon />}
+        {label}
+      </span>
       {children}
       {hint && <small>{hint}</small>}
     </label>
@@ -140,9 +191,14 @@ export function NumberInput({ value, onChange, min, max }) {
   return <input ref={ref} type="text" inputMode="numeric" autoComplete="off" required value={value} onChange={change} />;
 }
 
-export const ErrorNote = ({ children }) => (children ? <p className="error" role="alert">{children}</p> : null);
+export const ErrorNote = ({ children }) => (children ? (
+    <p className="error" role="alert">
+      <CircleAlert />
+      <span>{children}</span>
+    </p>
+  ) : null);
 
-export function Dialog({ title, onClose, children }) {
+export function Dialog({ title, icon: Icon, onClose, children }) {
   const ref = useRef(null);
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal();
@@ -150,21 +206,26 @@ export function Dialog({ title, onClose, children }) {
   // Placed on the page itself so it never takes on the colours of the bar it was opened from.
   return createPortal(
     <dialog ref={ref} onClose={onClose} aria-label={title}>
-      <h2>{title}</h2>
+      <h2>
+        {Icon && <Icon />}
+        {title}
+      </h2>
       {children}
     </dialog>,
     document.body,
   );
 }
 
-export function FormButtons({ busy, label, onCancel }) {
+export function FormButtons({ busy, label, icon: Icon = Check, onCancel }) {
   return (
     <div className="buttons">
       <button className="primary" disabled={busy}>
+        <Icon />
         {label}
       </button>
       {onCancel && (
         <button type="button" onClick={onCancel}>
+          <X />
           {t('form.cancel')}
         </button>
       )}

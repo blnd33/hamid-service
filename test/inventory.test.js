@@ -147,3 +147,31 @@ test('summary counts pieces, products and out-of-stock products', () => {
   assert.equal(s.outOfStock.items[0].model, 'Rio');
   assert.equal(s.soldToday, 1);
 });
+
+test('stock level is available, low from 2 pieces down, or out', () => {
+  const level = () => inv.getProduct(db, camry.id).level;
+  assert.equal(level(), 'available');
+  move({ action: 'sell', fromSectionId: C, quantity: 3 });
+  move({ action: 'sell', fromSectionId: D, quantity: 1 });
+  assert.equal(level(), 'low');
+  assert.equal(inv.summary(db).low, 1);
+  move({ action: 'sell', fromSectionId: A, quantity: 2 });
+  assert.equal(level(), 'out');
+  assert.equal(inv.summary(db).low, 0);
+});
+
+test('a known brand is saved under one name however it is typed', () => {
+  const add = (brand, code) => inv.createProduct(db, { code, brand, model: 'Yaris', year: 2015 + code.length, position: 'rear' }).brand;
+  assert.equal(add('تويوتا', 'a'), 'Toyota');
+  assert.equal(add('TOYOTA', 'bb'), 'Toyota');
+  assert.equal(add('mercedes-benz', 'ccc'), 'Mercedes');
+  assert.equal(add('My Own Brand', 'dddd'), 'My Own Brand');
+});
+
+test('brands list their windows and pieces', () => {
+  inv.createProduct(db, { code: 'K', brand: 'Kia', model: 'Rio', year: 2019, position: 'rear' });
+  assert.deepEqual(inv.listBrands(db).map((b) => ({ ...b })), [
+    { brand: 'Kia', windows: 1, pieces: 0 },
+    { brand: 'Toyota', windows: 1, pieces: 6 },
+  ]);
+});

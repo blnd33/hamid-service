@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import ar from '../locales/ar.js';
+import { BRANDS, findBrand } from '../locales/brands.js';
 import en from '../locales/en.js';
 import { translate } from '../locales/index.js';
 
@@ -33,4 +34,17 @@ test('names inside Arabic sentences are kept from scrambling the order', () => {
   const text = translate('ar', 'move.transfer', { n: 2, from: 'Section A', to: 'B-2' });
   assert.equal(plain(text), 'نقل 2 من Section A إلى B-2');
   assert.match(text, /\u2068Section A\u2069/);
+});
+
+test('brands are recognised in either language', () => {
+  for (const name of ['Toyota', 'toyota ', 'تويوتا']) assert.equal(findBrand(name)?.en, 'Toyota', name);
+  assert.equal(findBrand('Land Rover').en, 'Land Rover');
+  assert.equal(findBrand('شيفروليت').en, 'Chevrolet');
+  assert.equal(findBrand('constructor'), undefined);
+  assert.equal(findBrand(''), undefined);
+});
+
+test('every brand marked as having a logo has one, and none is unused', () => {
+  const files = readdirSync(new URL('../web/public/brands/', import.meta.url)).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
+  assert.deepEqual(BRANDS.filter((b) => b.logo).map((b) => b.key).sort(), files.sort());
 });
