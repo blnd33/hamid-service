@@ -7,11 +7,11 @@ import { ErrorNote } from './parts.jsx';
 const LONGEST_SIDE = 1400;
 
 /** Shrinks a phone photo to a size that loads quickly and keeps backups small. */
-async function shrink(file) {
+export async function shrink(file, longest = LONGEST_SIDE) {
   const image = await createImageBitmap(file).catch(() => {
     throw new Error(t('error.photo'));
   });
-  const scale = Math.min(1, LONGEST_SIDE / Math.max(image.width, image.height));
+  const scale = Math.min(1, longest / Math.max(image.width, image.height));
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(image.width * scale), height: Math.round(image.height * scale) });
   const paint = canvas.getContext('2d');
   // JPEG has no transparency, and would turn it black.

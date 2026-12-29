@@ -4,7 +4,7 @@ import { Problem } from './problem.js';
 const MAX_PHOTOS = 4;
 
 /** Reads the type from the bytes themselves, so nothing but a real photo is ever sent back to a browser. */
-function photoType(data) {
+export function photoType(data) {
   if (!Buffer.isBuffer(data)) return null;
   const starts = (...bytes) => data.subarray(0, bytes.length).equals(Buffer.from(bytes));
   if (starts(0xff, 0xd8, 0xff)) return 'image/jpeg';

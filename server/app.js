@@ -4,6 +4,7 @@ import express from 'express';
 import { CURRENCIES } from '../locales/index.js';
 import * as auth from './auth.js';
 import { createBackups } from './backup.js';
+import * as cars from './cars.js';
 import * as shop from './customers.js';
 import { getSetting, setSetting } from './db.js';
 import { importRows } from './import.js';
@@ -120,12 +121,24 @@ export function createApp(db, { backups = createBackups(db, null) } = {}) {
     addPhoto(db, id(req), req.body);
     res.status(201).json(product(req));
   });
-  api.get('/photos/:id', (req, res) => {
-    const { type, data } = getPhoto(db, id(req));
-    // A photo never changes under its number, so each device may keep it.
+  // A photo never changes under its address, so each device may keep it.
+  const sendPhoto = (res, { type, data }) =>
     res.set({ 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(data);
-  });
+  api.get('/photos/:id', (req, res) => sendPhoto(res, getPhoto(db, id(req))));
   api.delete('/photos/:id', (req, res) => res.json(product(req, removePhoto(db, id(req)))));
+
+  api.get('/cars', (_req, res) => res.json(cars.listCars(db)));
+  api.post('/cars', (req, res) => res.status(201).json(cars.addCar(db, req.body)));
+  api.put('/cars/:id', (req, res) => res.json(cars.renameCar(db, id(req), req.body)));
+  api.delete('/cars/:id', (req, res) => {
+    cars.removeCar(db, id(req));
+    res.json({});
+  });
+  // Asked for as /cars/3/photo?n=<number>, so a new photo has a new address.
+  api.get('/cars/:id/photo', (req, res) => sendPhoto(res, cars.getCarPhoto(db, id(req))));
+  api.put('/cars/:id/photo', express.raw({ type: () => true, limit: '4mb' }), (req, res) => res.json(cars.setCarPhoto(db, id(req), req.body)));
+  api.delete('/cars/:id/photo', (req, res) => res.json(cars.setCarPhoto(db, id(req), null)));
+
   api.get('/sections', (_req, res) => res.json(inventory.listSections(db)));
   api.get('/movements', (req, res) => {
     const { productId, before, limit } = req.query;

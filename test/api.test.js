@@ -107,6 +107,19 @@ test('photos are checked, limited, and only shown to signed-in people', async ()
   assert.equal((await call('DELETE', `/photos/${photo}`, { cookie: worker })).data.photos.length, 3);
 });
 
+test('any employee can add a car with a photo, which only signed-in people see', async () => {
+  const { status, data: car } = await call('POST', '/cars', { cookie: worker, body: { brand: 'Lexus', model: 'LX 570' } });
+  assert.equal(status, 201);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50)]);
+  const saved = await fetch(`${base}/cars/${car.id}/photo`, { method: 'PUT', headers: { cookie: worker, 'content-type': 'image/jpeg' }, body: jpeg });
+  assert.ok((await saved.json()).photo);
+  const shown = await fetch(`${base}/cars/${car.id}/photo`, { headers: { cookie: worker } });
+  assert.deepEqual(Buffer.from(await shown.arrayBuffer()), jpeg);
+  assert.equal((await fetch(`${base}/cars/${car.id}/photo`)).status, 401);
+  assert.equal((await call('GET', '/cars')).status, 401);
+  assert.equal((await call('DELETE', `/cars/${car.id}`, { cookie: worker })).status, 200);
+});
+
 test('the owner chooses the currency everyone sees', async () => {
   assert.equal((await call('PUT', '/settings', { cookie: worker, body: { currency: 'IQD' } })).status, 403);
   assert.equal((await call('PUT', '/settings', { cookie: owner, body: { currency: 'Gold' } })).status, 400);

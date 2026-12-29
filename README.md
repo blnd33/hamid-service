@@ -16,6 +16,7 @@ Leave the window open while the shop is working. Other computers and phones on t
 | Page | Use it to |
 |---|---|
 | Inventory | Find, add, sell, move and photograph windows. One window can cover several years (2018-2024) and several cars |
+| Cars | Keep a photo and name for each car, to pick from when adding a window. Cars already used by windows are listed by themselves |
 | Customers | See what each customer bought and still owes, and record payments |
 | Reservations | Hold pieces for a customer, so nobody else can sell them |
 | Orders | See what to reorder, order it from a supplier, and receive it into a section |

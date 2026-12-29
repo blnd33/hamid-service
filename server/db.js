@@ -83,6 +83,17 @@ CREATE TABLE IF NOT EXISTS product_photos (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS product_photos_by_product ON product_photos (product_id, id);
 
+-- Cars added by hand, to choose from when adding a window. A window keeps its own copy of the name.
+CREATE TABLE IF NOT EXISTS car_models (
+  id INTEGER PRIMARY KEY,
+  brand TEXT NOT NULL COLLATE NOCASE,
+  model TEXT NOT NULL COLLATE NOCASE,
+  photo BLOB,
+  photo_type TEXT,
+  photo_number INTEGER,
+  UNIQUE (brand, model)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sections (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL COLLATE NOCASE UNIQUE
@@ -176,7 +187,7 @@ CREATE INDEX IF NOT EXISTS order_items_open ON order_items (product_id) WHERE re
 `;
 
 // Raise this whenever a table, server/words.js, locales/glass.js or the index changes.
-const VERSION = 4;
+const VERSION = 5;
 const DROP_SEARCH = `
 DROP TRIGGER IF EXISTS product_search_insert;
 DROP TRIGGER IF EXISTS product_search_update;

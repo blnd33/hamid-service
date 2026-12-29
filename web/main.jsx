@@ -1,19 +1,21 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/noto-sans-arabic/wdth.css';
 import './styles.css';
-import { Bookmark, ChartColumn, Ellipsis, FileSpreadsheet, History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, Settings as SettingsIcon, Truck, User, UserRound, Users, Warehouse } from 'lucide-react';
+import { Bookmark, Car, ChartColumn, Ellipsis, FileSpreadsheet, History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, Settings as SettingsIcon, Truck, User, UserRound, Users, Warehouse } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api } from './api.js';
+import { Cars } from './cars.jsx';
 import { Customer, Customers, Reservations } from './customers.jsx';
 import { language, setCurrency, setLanguage, t } from './i18n.js';
 import { Import } from './import.jsx';
 import { InstallButton } from './install.jsx';
 import { Orders } from './orders.jsx';
-import { Dashboard, Employees, History, Inventory, Product, Sections, SignIn } from './pages.jsx';
+import { Dashboard, Employees, History, Inventory, Product, Sections } from './pages.jsx';
 import { ErrorNote, GlassIcon, Me } from './parts.jsx';
 import { Reports } from './reports.jsx';
+import { SignIn } from './signin.jsx';
 import { SearchBar } from './SearchBar.jsx';
 import { Settings } from './settings.jsx';
 import { Toasts } from './toasts.jsx';
@@ -36,6 +38,7 @@ const pagesFor = (isOwner) =>
     { to: '/customers', icon: UserRound, name: t('nav.customers'), onPhone: true },
     { to: '/reservations', icon: Bookmark, name: t('nav.reservations') },
     { to: '/orders', icon: Truck, name: t('nav.orders') },
+    { to: '/cars', icon: Car, name: t('nav.cars') },
     { to: '/sections', icon: Warehouse, name: t('nav.sections') },
     { to: '/history', icon: HistoryIcon, name: t('nav.history'), onPhone: true },
     isOwner && { to: '/reports', icon: ChartColumn, name: t('nav.reports') },
@@ -108,14 +111,7 @@ function App({ onLanguage }) {
       </main>
     ) : null;
   const me = session.employee;
-  if (!me) return (
-      <>
-        <div className="corner">
-          <Tools onLanguage={onLanguage} />
-        </div>
-        <SignIn needsSetup={session.needsSetup} onDone={refresh} />
-      </>
-    );
+  if (!me) return <SignIn needsSetup={session.needsSetup} onDone={refresh} tools={<Tools onLanguage={onLanguage} />} />;
 
   const signOut = () => api('/logout', { method: 'POST' }).then(refresh, (e) => setError(e.message));
   const isOwner = me.role === 'owner';
@@ -161,6 +157,7 @@ function App({ onLanguage }) {
           <Route path="/" element={<Dashboard />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/products/:id" element={<Product />} />
+          <Route path="/cars" element={<Cars />} />
           <Route path="/sections" element={<Sections isOwner={isOwner} />} />
           <Route path="/history" element={<History />} />
           <Route path="/customers" element={<Customers />} />

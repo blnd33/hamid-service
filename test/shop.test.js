@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
+import * as cars from '../server/cars.js';
 import * as shop from '../server/customers.js';
 import { importRows } from '../server/import.js';
 import * as inv from '../server/inventory.js';
@@ -326,4 +327,44 @@ test('an import adds windows, sections and stock, and repeating it adds nothing'
   const again = importRows(db, { rows, requestId: 'j', employeeId: 1 });
   assert.equal(again.added, 0);
   assert.equal(inv.getProduct(db, rio.id).total, 6);
+});
+
+// Cars
+
+test('cars used by windows are listed without being added by hand', () => {
+  inv.createProduct(db, window({ brand: 'Kia', model: 'Rio', cars: [{ brand: 'Hyundai', model: 'Accent', year: 2020 }] }));
+  const list = cars.listCars(db).map((c) => [c.brand, c.model, c.windows, c.id]);
+  assert.deepEqual(list, [['Hyundai', 'Accent', 1, null], ['Kia', 'Rio', 1, null], ['Toyota', 'Camry', 1, null]]);
+});
+
+test('a car added by hand joins the one its windows use, whatever the language of the brand', () => {
+  const made = cars.addCar(db, { brand: 'تويوتا', model: 'camry' });
+  const found = cars.listCars(db);
+  assert.equal(found.length, 1);
+  assert.deepEqual([found[0].id, found[0].brand, found[0].windows, found[0].photo], [made.id, 'Toyota', 1, null]);
+  assert.match(found[0].also, /كامري/);
+  assert.throws(() => cars.addCar(db, { brand: 'Toyota', model: 'CAMRY' }), /already/i);
+  assert.throws(() => cars.addCar(db, { brand: 'Toyota', model: ' ' }), /model/i);
+});
+
+test('a car keeps its name while windows use it, and can only be removed when none do', () => {
+  const used = cars.addCar(db, { brand: 'Toyota', model: 'Camry' });
+  assert.throws(() => cars.renameCar(db, used.id, { brand: 'Toyota', model: 'Corolla' }), /window/i);
+  assert.throws(() => cars.removeCar(db, used.id), /window/i);
+  const free = cars.addCar(db, { brand: 'Kia', model: 'Rioo' });
+  assert.equal(cars.renameCar(db, free.id, { brand: 'Kia', model: 'Rio' }).model, 'Rio');
+  cars.removeCar(db, free.id);
+  assert.equal(cars.listCars(db).length, 1);
+});
+
+test('a car photo must be a real photo, and replacing it changes its number', () => {
+  const { id: car } = cars.addCar(db, { brand: 'Kia', model: 'Rio' });
+  assert.throws(() => cars.setCarPhoto(db, car, Buffer.from('<script>')), /photo/i);
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1]);
+  const first = cars.setCarPhoto(db, car, jpeg).photo;
+  assert.ok(first);
+  assert.deepEqual(Buffer.from(cars.getCarPhoto(db, car).data), jpeg);
+  assert.notEqual(cars.setCarPhoto(db, car, jpeg).photo, first);
+  assert.equal(cars.setCarPhoto(db, car, null).photo, null);
+  assert.throws(() => cars.getCarPhoto(db, car), /not found/i);
 });

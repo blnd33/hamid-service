@@ -68,7 +68,6 @@ input, select { width: 100%; padding: 0 0.75rem; background: #fff; border: 1px s
     radial-gradient(circle at 6px 14px, var(--deep) 1.2px, transparent 1.7px) 0 0 / 12px 100% repeat-x;
 }
 .brand { color: #fff; text-decoration: none; font-size: 1.15rem; }
-.corner { position: absolute; inset-block-start: 1rem; inset-inline-end: 1rem; display: flex; gap: 0.5rem; }
 dialog p { margin-bottom: 1rem; }
 
 /* Search */
@@ -138,8 +137,6 @@ dialog { width: min(30rem, calc(100vw - 2rem)); border: 0; border-radius: 8px; p
 dialog::backdrop { background: rgb(11 74 69 / 0.55); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; align-items: start; }
 .sign-in { max-width: 24rem; padding-top: 12vh; }
-.sign-in .glass { width: 7rem; margin-bottom: 1rem; }
-.sign-in p { margin: 0.4rem 0 1.5rem; }
 
 @media (max-width: 44rem) {
   .line { grid-template-columns: 2.75rem 1fr auto; gap: 0.5rem 0.75rem; }
@@ -229,7 +226,7 @@ main > section { margin-top: 2.25rem; }
 .positions label { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.75rem; border: 1px solid #7d9c96; border-radius: 6px; cursor: pointer; }
 .positions label:has(:checked) { background: #e3f1ed; border-color: var(--deep); box-shadow: inset 0 0 0 1px var(--deep); }
 .positions input { width: 1.1rem; min-height: 0; height: 1.1rem; accent-color: var(--deep); }
-.positions .glass { width: 2.6rem; }
+.positions .glass { flex: none; width: 2.2rem; }
 
 .toasts { position: fixed; inset-block-end: 1rem; inset-inline-end: 1rem; z-index: 5; display: grid; gap: 0.6rem; width: min(24rem, calc(100vw - 2rem)); }
 .toast { display: flex; align-items: start; gap: 0.75rem; padding: 0.85rem 0.6rem 0.85rem 1rem; background: var(--deep); color: #fff; border-radius: 6px; box-shadow: 0 10px 28px rgb(11 74 69 / 0.35); animation: arrive 0.22s ease-out; }
@@ -398,4 +395,64 @@ fieldset { min-width: 0; }
 @media (max-width: 22rem) {
   .side nav a { font-size: 0.66rem; }
   .side .brand span { position: absolute; clip-path: inset(50%); }
+}
+
+/* Cars to choose from */
+.car-photo { display: grid; place-items: center; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 6px; background: #e3f1ed; }
+.car-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.car-photo.none .lucide { width: 2.2rem; height: 2.2rem; stroke-width: 1.3; color: #5d9d92; }
+.car-brand > h2 .logo { width: 2.4rem; height: 2.4rem; padding: 0.25rem; }
+.car-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.75rem; }
+.car-grid button { width: 100%; height: 100%; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0.1rem; padding: 0.5rem; font-weight: 400; text-align: start; white-space: normal; }
+.car-grid strong { margin-top: 0.4rem; overflow-wrap: anywhere; }
+.picker.cars-to-pick { grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); max-height: 16rem; }
+.cars-to-pick button { gap: 0.3rem; padding: 0.3rem 0.3rem 0.45rem; overflow-wrap: anywhere; }
+.cars-to-pick .add { border-style: dashed; border-color: #7d9c96; }
+.car-upload { position: relative; display: block; margin-bottom: 1rem; cursor: pointer; }
+.car-upload .car-photo { aspect-ratio: 16 / 9; }
+.car-upload .car-photo.none .lucide { width: 5rem; height: 5rem; stroke-width: 1; }
+.car-upload > span:not(.car-photo) { position: absolute; inset-block-end: 0.6rem; inset-inline-end: 0.6rem; display: flex; align-items: center; gap: 0.45em; padding: 0.4rem 0.8rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; font-weight: 600; }
+.car-upload input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
+.car-upload:focus-within { outline: 3px solid var(--tape); outline-offset: 2px; border-radius: 6px; }
+.car-title { display: flex; align-items: center; gap: 0.6rem; font-size: 1.15rem; }
+.quiet-button { margin-top: 0.75rem; padding: 0; border: 0; color: var(--bad); }
+button.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+
+/* Sign in: one quiet column, with the two boxes joined as one. */
+.welcome { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; background: #fff; }
+.welcome header { display: flex; justify-content: flex-end; gap: 0.25rem; padding: 0.75rem max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); }
+.welcome header button { border: 0; background: none; font-size: 0.95rem; font-weight: 500; color: var(--deep); border-radius: 999px; }
+.welcome header button:hover { background: #eef5f3; }
+.welcome main { max-width: 25.5rem; padding: clamp(1.5rem, 11vh, 7.5rem) 1.5rem 3rem; text-align: center; }
+.app-mark { display: grid; place-items: center; width: 5.25rem; height: 5.25rem; margin: 0 auto 1.5rem; border-radius: 1.25rem; background: linear-gradient(#12645d, var(--deep)); }
+.app-mark .glass { width: 3.5rem; fill: none; stroke: #fff; stroke-width: 2.6; }
+.app-mark .glass .detail { fill: none; stroke-width: 2; }
+.welcome h1 { display: block; font-size: clamp(1.8rem, 6vw, 2.2rem); font-weight: 650; font-stretch: 100%; letter-spacing: -0.022em; }
+.welcome main > p { margin: 0.5rem 0 2rem; color: var(--muted); font-size: 1.06rem; text-wrap: balance; }
+.joined { position: relative; }
+.joined label { position: relative; display: block; }
+.joined label + label { margin-top: -1px; }
+.joined input { position: relative; height: 3.6rem; padding: 1.25rem 1rem 0.2rem; border: 1px solid #83918e; border-radius: 0; font-size: 1.06rem; text-align: start; transition: border-color 0.15s, box-shadow 0.15s; }
+.joined label:first-child input { border-start-start-radius: 14px; border-start-end-radius: 14px; }
+.joined label:nth-child(2) input { border-end-start-radius: 14px; border-end-end-radius: 14px; padding-inline-end: 3.5rem; }
+.joined input:focus { z-index: 1; outline: none; border-color: var(--deep); box-shadow: 0 0 0 1px var(--deep), 0 0 0 5px rgb(11 74 69 / 0.16); }
+.joined label > span { position: absolute; z-index: 2; inset-block-start: 1.8rem; inset-inline-start: 1.06rem; translate: 0 -50%; transform-origin: left; color: var(--muted); font-size: 1.06rem; pointer-events: none; transition: transform 0.15s ease-out; }
+[dir='rtl'] .joined label > span { transform-origin: right; }
+:lang(ar) .joined label > span { font-size: 1rem; }
+.joined :is(input:focus, input:not(:placeholder-shown), input:autofill) + span { transform: translateY(-0.72rem) scale(0.74); }
+.joined.wrong input:not(:focus) { border-color: var(--bad); }
+.reveal { position: absolute; z-index: 2; inset-block-end: 0.4rem; inset-inline-end: 0.4rem; width: 2.8rem; min-height: 2.8rem; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--muted); }
+.reveal:hover { color: var(--deep); }
+.mistake { display: flex; align-items: start; gap: 0.45rem; margin-top: 0.75rem; color: var(--bad); font-size: 0.95rem; text-align: start; }
+.mistake .lucide { margin-top: 0.16em; }
+.welcome .help { margin-top: 1.1rem; color: var(--muted); font-size: 0.92rem; text-wrap: balance; }
+.go { width: 100%; min-height: 3.25rem; margin-top: 1.4rem; border: 0; border-radius: 999px; background: var(--deep); color: #fff; font-size: 1.06rem; transition: background 0.15s, transform 0.1s; }
+.go:hover:not(:disabled) { background: #0f5d56; }
+.go:active:not(:disabled) { transform: scale(0.985); }
+.go:disabled { opacity: 0.7; }
+.spin { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) {
+  .joined *, .go { transition: none; }
+  .spin { animation-duration: 2.4s; }
 }

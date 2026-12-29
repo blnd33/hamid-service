@@ -1,5 +1,5 @@
 import {
-  Banknote, Bookmark, Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, LogIn, Package, PackagePlus, PackageSearch, PackageX,
+  Banknote, Bookmark, Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, Package, PackagePlus, PackageSearch, PackageX,
   Layers, Pencil, Plus, Settings2, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Users, Warehouse,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -595,31 +595,5 @@ function EmployeeDialog({ employee, isMe, onClose, onDone }) {
         <FormButtons busy={busy} label={employee.id ? t('employee.changePassword') : t('employee.add')} onCancel={onClose} />
       </form>
     </Dialog>
-  );
-}
-
-export function SignIn({ needsSetup, onDone }) {
-  const [name, setName] = useState('');
-  const [password, setPassword] = useState('');
-  const { submit, busy, error } = useSubmit(async () => {
-    await api(needsSetup ? '/setup' : '/login', { method: 'POST', body: { name, password } });
-    await onDone();
-  });
-  return (
-    <main className="sign-in">
-      <GlassIcon position="front" />
-      <h1>Hamid Service</h1>
-      <p>{needsSetup ? t('signIn.setup') : t('signIn.intro')}</p>
-      <form onSubmit={submit}>
-        <Field icon={User} label={t('name')}>
-          <input required autoFocus maxLength={60} autoComplete="username" value={name} onChange={(e) => setName(e.target.value)} />
-        </Field>
-        <Field icon={Lock} label={t('password')} hint={needsSetup ? t('passwordHint', { min: 8 }) : null}>
-          <input type="password" required minLength={needsSetup ? 8 : undefined} maxLength={200} autoComplete={needsSetup ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-        </Field>
-        <ErrorNote>{error}</ErrorNote>
-        <FormButtons busy={busy} icon={needsSetup ? UserPlus : LogIn} label={needsSetup ? t('signIn.create') : t('signIn.button')} />
-      </form>
-    </main>
   );
 }

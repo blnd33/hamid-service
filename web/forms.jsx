@@ -1,12 +1,12 @@
 import { ArrowRightFromLine, ArrowRightToLine, Banknote, Barcode, Bookmark, Calendar, Car, Hash, MapPin, Palette, Pencil, Plus, Settings2, StickyNote, Tag, Tags, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { BRANDS, findBrand } from '../locales/brands.js';
-import { normalize } from '../locales/normalize.js';
 import { CORNERS, FEATURES, NEEDS_CORNER, POSITIONS, TINTS } from '../locales/glass.js';
 import { api, newRequestId, useLoad, useSubmit } from './api.js';
+import { BrandPicker, CarDialog, CarPicker } from './cars.jsx';
 import { CustomerField, NO_CUSTOMER, customerId } from './CustomerField.jsx';
 import { language, money, t } from './i18n.js';
-import { ACTION_ICON, BrandLogo, Dialog, ErrorNote, Field, FormButtons, GlassIcon, MoneyInput, NumberInput, carName, fromAmount, toAmount, useIsOwner } from './parts.jsx';
+import { ACTION_ICON, Dialog, ErrorNote, Field, FormButtons, GlassIcon, MoneyInput, NumberInput, brandName, carName, fromAmount, toAmount, useIsOwner } from './parts.jsx';
 import { notify } from './toasts.jsx';
 
 const ACTION = {
@@ -210,32 +210,6 @@ export function ReserveDialog({ product, onClose, onDone }) {
   );
 }
 
-/** Type a brand in either language, or tap its logo. */
-function BrandPicker({ value, onChange }) {
-  const chosen = findBrand(value);
-  const typed = normalize(value.trim());
-  const matches = chosen ? [chosen] : BRANDS.filter((b) => [b.en, b.ar, ...b.also].some((name) => normalize(name).startsWith(typed)));
-  return (
-    <>
-      <Field icon={Tag} label={t('product.brand')} hint={chosen ? null : t('product.brandHint')}>
-        <input required maxLength={80} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
-      </Field>
-      {matches.length > 0 && (
-        <ul className="picker" aria-label={t('product.brand')}>
-          {matches.map((b) => (
-            <li key={b.key}>
-              <button type="button" aria-pressed={b === chosen} onClick={() => onChange(b === chosen ? '' : b[language()])}>
-                <BrandLogo brand={b.en} />
-                {b[language()]}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
-
 const Years = ({ value, onChange }) => (
   <>
     <Field icon={Calendar} label={t('product.yearFrom')}>
@@ -253,6 +227,8 @@ const fromCar = (car) => ({ ...car, yearTo: car.yearTo === car.year ? '' : car.y
 
 export function ProductDialog({ product, onClose, onDone }) {
   const isOwner = useIsOwner();
+  const known = useLoad('/cars');
+  const [adding, setAdding] = useState(false);
   const [values, setValues] = useState(() =>
     product
       ? { ...fromCar(product), cars: product.cars.map(fromCar), price: fromAmount(product.price), cost: fromAmount(product.cost) }
@@ -271,12 +247,11 @@ export function ProductDialog({ product, onClose, onDone }) {
     onDone(saved);
   });
   return (
+    <>
     <Dialog icon={product ? Pencil : Plus} title={product ? t('product.edit') : t('product.add')} onClose={onClose}>
       <form onSubmit={submit}>
         <BrandPicker value={values.brand} onChange={(brand) => set({ brand })} />
-        <Field icon={Car} label={t('product.model')}>
-          <input required maxLength={80} {...bind('model')} />
-        </Field>
+        <CarPicker cars={known.data ?? []} brand={values.brand} value={values.model} onChange={(model) => set({ model })} onAdd={() => setAdding(true)} />
         <div className="pair">
           <Years value={values} onChange={set} />
         </div>
@@ -350,7 +325,12 @@ export function ProductDialog({ product, onClose, onDone }) {
                 <input required list="brand-names" maxLength={80} value={car.brand} onChange={(e) => setCar(i, { brand: e.target.value })} />
               </Field>
               <Field icon={Car} label={t('product.model')}>
-                <input required maxLength={80} value={car.model} onChange={(e) => setCar(i, { model: e.target.value })} />
+                <input required list={`models-${i}`} maxLength={80} value={car.model} onChange={(e) => setCar(i, { model: e.target.value })} />
+                <datalist id={`models-${i}`}>
+                  {(known.data ?? []).filter((c) => findBrand(c.brand) === findBrand(car.brand) && findBrand(c.brand)).map((c) => (
+                    <option key={c.model} value={c.model} />
+                  ))}
+                </datalist>
               </Field>
               <Years value={car} onChange={(changes) => setCar(i, changes)} />
               <button type="button" onClick={() => set({ cars: values.cars.filter((_, k) => k !== i) })}>
@@ -375,5 +355,18 @@ export function ProductDialog({ product, onClose, onDone }) {
         <FormButtons busy={busy} icon={product ? undefined : Plus} label={product ? t('form.save') : t('product.add')} onCancel={onClose} />
       </form>
     </Dialog>
+    {/* Kept outside the form above, so saving the car does not also save the window. */}
+    {adding && (
+      <CarDialog
+        car={{ id: null, brand: values.brand, model: values.model, photo: null, windows: 0 }}
+        onClose={() => setAdding(false)}
+        onDone={(car) => {
+          setAdding(false);
+          set({ brand: brandName(car.brand), model: car.model });
+          known.reload();
+        }}
+      />
+    )}
+    </>
   );
 }
