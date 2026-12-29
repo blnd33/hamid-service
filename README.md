@@ -16,7 +16,7 @@ Leave the window open while the shop is working. Other computers and phones on t
 | Page | Use it to |
 |---|---|
 | Inventory | Find, add, sell, move and photograph windows. One window can cover several years (2018-2024) and several cars |
-| Cars | Keep a photo and name for each car, to pick from when adding a window. Cars already used by windows are listed by themselves |
+| Cars | See every car brand with its logo and add your own, and keep the list of cars to pick from when adding a window. Car photos are optional |
 | Customers | See what each customer bought and still owes, and record payments |
 | Reservations | Hold pieces for a customer, so nobody else can sell them |
 | Orders | See what to reorder, order it from a supplier, and receive it into a section |
@@ -28,11 +28,13 @@ Only the owner sees cost and profit, and only the owner can change prices and co
 
 ## Arabic and English
 
-The language button switches between them (in the side menu, or at the top on phones), and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. Car brands are listed in `locales/brands.js` and Arabic model names in `server/arabic-names.js`; add any that are missing, then raise `VERSION` in `server/db.js`.
+The language button switches between them (in the side menu, or at the top on phones), and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. Car brands are listed in `locales/brands.js` and Arabic model names in `server/arabic-names.js`; after changing either, raise `VERSION` in `server/db.js`.
 
 ## Brands and low stock
 
-Known brands show their logo; the rest show their first letters. To add a logo, put a square `.webp` in `web/public/brands` and move the brand to the list with logos in `locales/brands.js`. Logos are trademarks of their owners, see `web/public/brands/LICENSES.txt`.
+More than 130 brands come with their logo. If one is missing, press **Add brand** on the Cars page or while adding a window, and give it a name and a logo (JPEG, PNG, WebP or SVG). It appears on every device and is kept in the stock file, so backups include it. A few brands, such as GAC and Hino, are listed without a logo; press them on the Cars page to add it.
+
+To build a brand in, put its logo in `web/public/brands` as a `.webp` and add it to the list with logos in `locales/brands.js`. Logos are trademarks of their owners, see `web/public/brands/LICENSES.txt`.
 
 A window counts as running low at 2 pieces or fewer. Change `LOW_STOCK` in `server/search.js` for a different number.
 

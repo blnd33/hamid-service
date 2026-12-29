@@ -56,6 +56,8 @@ export function useSubmit(work) {
   const [error, setError] = useState(null);
   const submit = async (event) => {
     event?.preventDefault();
+    // A form in a dialog opened from another form would send that one too.
+    event?.stopPropagation();
     if (busy) return;
     setBusy(true);
     setError(null);

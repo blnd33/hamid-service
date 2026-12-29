@@ -1,6 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../server/db.js';
+import * as brands from '../server/brands.js';
 import * as cars from '../server/cars.js';
 import * as shop from '../server/customers.js';
 import { importRows } from '../server/import.js';
@@ -367,4 +368,69 @@ test('a car photo must be a real photo, and replacing it changes its number', ()
   assert.notEqual(cars.setCarPhoto(db, car, jpeg).photo, first);
   assert.equal(cars.setCarPhoto(db, car, null).photo, null);
   assert.throws(() => cars.getCarPhoto(db, car), /not found/i);
+});
+
+// Brands added in the shop
+
+const logo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+test('an added brand is recognised and searched in both languages', () => {
+  brands.addBrand(db, { name: 'Zimmer', nameAr: 'زيمر' });
+  const p = inv.createProduct(db, window({ code: 'Z1', brand: 'زيمر', model: 'One', cars: [{ brand: 'zimmer', model: 'Two', year: 2020 }] }));
+  assert.deepEqual([p.brand, p.cars[0].brand], ['Zimmer', 'Zimmer']);
+  assert.equal(cars.addCar(db, { brand: 'زيمر', model: 'Three' }).brand, 'Zimmer');
+  for (const q of ['zimmer', 'زيمر', 'زيمر two']) assert.deepEqual(codes(q), ['Z1'], q);
+});
+
+test('windows saved before their brand was added join it', () => {
+  inv.createProduct(db, window({ code: 'Z1', brand: 'زيمر', model: 'One', cars: [{ brand: 'ZIMMER', model: 'Two', year: 2020 }] }));
+  cars.addCar(db, { brand: 'زيمر', model: 'Two' });
+  cars.addCar(db, { brand: 'zimmer', model: 'Two' });
+  brands.addBrand(db, { name: 'Zimmer', nameAr: 'زيمر' });
+  assert.deepEqual(inv.listBrands(db).map((b) => b.brand).sort(), ['Toyota', 'Zimmer']);
+  assert.deepEqual(cars.listCars(db).filter((c) => c.brand === 'Zimmer').map((c) => c.model), ['One', 'Two']);
+  assert.deepEqual(codes('zimmer two'), ['Z1']);
+  assert.deepEqual(codes('زيمر one'), ['Z1']);
+});
+
+test('a brand cannot be added twice, in any language or spelling', () => {
+  brands.addBrand(db, { name: 'Zimmer', nameAr: 'زيمر' });
+  for (const name of ['zimmer', 'ZIM-MER', 'زيمر', 'Toyota', 'تويوتا']) assert.throws(() => brands.addBrand(db, { name }), /already/i, name);
+  assert.throws(() => brands.addBrand(db, { name: 'Other', nameAr: 'تويوتا' }), /already/i);
+  assert.throws(() => brands.addBrand(db, { name: ' ' }), /brand/i);
+  assert.throws(() => brands.addBrand(db, { name: '---' }), /brand/i);
+});
+
+test('a built-in brand without a logo can be given one, and keeps its names', () => {
+  const gac = brands.addBrand(db, { name: 'gac' });
+  assert.deepEqual([gac.name, gac.nameAr], ['GAC', 'جي ايه سي']);
+  inv.createProduct(db, window({ brand: 'GAC', model: 'GS8' }));
+  assert.ok(brands.setBrandLogo(db, gac.id, logo).logo);
+  assert.throws(() => brands.changeBrand(db, gac.id, { name: 'Gacc' }), /name/i);
+  brands.removeBrand(db, gac.id);
+  assert.equal(brands.listAdded(db).length, 0);
+});
+
+test('a brand in use keeps its name, but its Arabic name can change and is searched at once', () => {
+  const z = brands.addBrand(db, { name: 'Zimmer' });
+  assert.equal(brands.changeBrand(db, z.id, { name: 'Zimmmer' }).name, 'Zimmmer');
+  brands.changeBrand(db, z.id, { name: 'Zimmer' });
+  inv.createProduct(db, window({ code: 'Z1', brand: 'Kia', model: 'One', cars: [{ brand: 'Zimmer', model: 'Two', year: 2020 }] }));
+  assert.equal(brands.listAdded(db)[0].used, true);
+  assert.throws(() => brands.changeBrand(db, z.id, { name: 'Other' }), /name/i);
+  assert.throws(() => brands.removeBrand(db, z.id), /name/i);
+  brands.changeBrand(db, z.id, { name: 'Zimmer', nameAr: 'زيمر' });
+  assert.deepEqual(codes('زيمر'), ['Z1']);
+  brands.changeBrand(db, z.id, { name: 'Zimmer', nameAr: 'تسيمر' });
+  assert.deepEqual(codes('زيمر'), []);
+});
+
+test('a brand logo must be a real picture, and replacing it changes its number', () => {
+  const { id: z } = brands.addBrand(db, { name: 'Zimmer' });
+  assert.throws(() => brands.setBrandLogo(db, z, Buffer.from('<svg onload="x">')), /photo/i);
+  assert.throws(() => brands.getBrandLogo(db, z), /not found/i);
+  const first = brands.setBrandLogo(db, z, logo).logo;
+  assert.deepEqual(Buffer.from(brands.getBrandLogo(db, z).data), logo);
+  assert.notEqual(brands.setBrandLogo(db, z, logo).logo, first);
+  assert.throws(() => brands.setBrandLogo(db, 99, logo), /brand/i);
 });

@@ -2,8 +2,8 @@ import { createContext, useContext, useEffect, useRef } from 'react';
 import { ArrowLeftRight, Bookmark, Check, CircleAlert, CircleCheck, CircleX, PackageMinus, PackagePlus, ShoppingCart, TriangleAlert, Truck, Undo2, Warehouse, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
-import { findBrand } from '../locales/brands.js';
-import { dateTime, language, money, t } from './i18n.js';
+import { findBrand } from './brand-store.js';
+import { dateTime, money, t } from './i18n.js';
 
 export const ACTION_ICON = { add: PackagePlus, sell: ShoppingCart, transfer: ArrowLeftRight, remove: PackageMinus, return: Undo2 };
 
@@ -17,14 +17,12 @@ const LEVEL = {
   reserved: { icon: Bookmark, text: () => t('stock.reserved') },
 };
 
-export const brandName = (brand) => findBrand(brand)?.[language()] ?? brand;
-
 /** The brand's logo, or its first letters when there is none. */
 export function BrandLogo({ brand }) {
-  const known = findBrand(brand);
+  const logo = findBrand(brand)?.logo;
   return (
     <span className="logo" aria-hidden="true">
-      {known?.logo ? <img src={`/brands/${known.key}.webp`} alt="" loading="lazy" /> : <span>{brand.slice(0, 2)}</span>}
+      {logo ? <img src={logo} alt="" loading="lazy" /> : <span>{brand.slice(0, 2)}</span>}
     </span>
   );
 }
@@ -257,9 +255,10 @@ export function Dialog({ title, icon: Icon, onClose, children }) {
   useEffect(() => {
     if (!ref.current.open) ref.current.showModal();
   }, []);
+  // Closing a dialog that was opened from this one reaches here too, and must not close both.
   // Placed on the page itself so it never takes on the colours of the bar it was opened from.
   return createPortal(
-    <dialog ref={ref} onClose={onClose} aria-label={title}>
+    <dialog ref={ref} onClose={(e) => e.target === e.currentTarget && onClose()} aria-label={title}>
       <h2>
         {Icon && <Icon />}
         {title}

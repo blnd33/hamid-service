@@ -96,3 +96,13 @@ test('old backups are cleared, keeping 30 days, one a month, and anything else i
   assert.ok(names.includes('stock-2026-01-31.db') && !names.includes('stock-2026-01-15.db'));
   assert.ok(names.length < 40, String(names.length));
 });
+
+test('brands typed in Arabic before they were known join the known brand after an update', () => {
+  const file = join(folder(), 'stock.db');
+  const db = stocked(file);
+  db.exec("UPDATE window_products SET brand = 'فيراري'; PRAGMA user_version = 5;");
+  db.close();
+  const updated = openDb(file);
+  assert.equal(updated.prepare('SELECT brand FROM window_products').get().brand, 'Ferrari');
+  assert.equal(updated.prepare("SELECT count(*) AS n FROM product_search WHERE product_search MATCH 'ferrari'").get().n, 1);
+});

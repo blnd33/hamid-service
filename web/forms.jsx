@@ -1,12 +1,13 @@
 import { ArrowRightFromLine, ArrowRightToLine, Banknote, Barcode, Bookmark, Calendar, Car, Hash, MapPin, Palette, Pencil, Plus, Settings2, StickyNote, Tag, Tags, Trash2, Undo2 } from 'lucide-react';
 import { useState } from 'react';
-import { BRANDS, findBrand } from '../locales/brands.js';
 import { CORNERS, FEATURES, NEEDS_CORNER, POSITIONS, TINTS } from '../locales/glass.js';
 import { api, newRequestId, useLoad, useSubmit } from './api.js';
-import { BrandPicker, CarDialog, CarPicker } from './cars.jsx';
+import { brandName, findBrand, useBrands } from './brand-store.js';
+import { BrandPicker } from './brands.jsx';
+import { CarDialog, CarPicker } from './cars.jsx';
 import { CustomerField, NO_CUSTOMER, customerId } from './CustomerField.jsx';
 import { language, money, t } from './i18n.js';
-import { ACTION_ICON, Dialog, ErrorNote, Field, FormButtons, GlassIcon, MoneyInput, NumberInput, brandName, carName, fromAmount, toAmount, useIsOwner } from './parts.jsx';
+import { ACTION_ICON, Dialog, ErrorNote, Field, FormButtons, GlassIcon, MoneyInput, NumberInput, carName, fromAmount, toAmount, useIsOwner } from './parts.jsx';
 import { notify } from './toasts.jsx';
 
 const ACTION = {
@@ -227,6 +228,7 @@ const fromCar = (car) => ({ ...car, yearTo: car.yearTo === car.year ? '' : car.y
 
 export function ProductDialog({ product, onClose, onDone }) {
   const isOwner = useIsOwner();
+  const { list: brands } = useBrands();
   const known = useLoad('/cars');
   const [adding, setAdding] = useState(false);
   const [values, setValues] = useState(() =>
@@ -340,7 +342,7 @@ export function ProductDialog({ product, onClose, onDone }) {
             </div>
           ))}
           <datalist id="brand-names">
-            {BRANDS.map((b) => (
+            {brands.map((b) => (
               <option key={b.key} value={b[language()]} />
             ))}
           </datalist>

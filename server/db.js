@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { tidyBrands } from './brands.js';
 import { searchWords } from './words.js';
 
 const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
@@ -92,6 +93,16 @@ CREATE TABLE IF NOT EXISTS car_models (
   photo_type TEXT,
   photo_number INTEGER,
   UNIQUE (brand, model)
+) STRICT;
+
+-- Brands added in the shop, besides the built-in ones. Windows and cars refer to them by name.
+CREATE TABLE IF NOT EXISTS brands (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  name_ar TEXT NOT NULL DEFAULT '',
+  logo BLOB,
+  logo_type TEXT,
+  logo_number INTEGER
 ) STRICT;
 
 CREATE TABLE IF NOT EXISTS sections (
@@ -186,14 +197,17 @@ CREATE INDEX IF NOT EXISTS order_items_by_order ON order_items (order_id);
 CREATE INDEX IF NOT EXISTS order_items_open ON order_items (product_id) WHERE received < quantity;
 `;
 
-// Raise this whenever a table, server/words.js, locales/glass.js or the index changes.
-const VERSION = 5;
+// Raise this whenever a table, server/words.js, locales/glass.js, locales/brands.js or the index changes.
+const VERSION = 6;
 const DROP_SEARCH = `
 DROP TRIGGER IF EXISTS product_search_insert;
 DROP TRIGGER IF EXISTS product_search_update;
 DROP TRIGGER IF EXISTS product_search_delete;
 DROP TRIGGER IF EXISTS product_search_car_insert;
 DROP TRIGGER IF EXISTS product_search_car_delete;
+DROP TRIGGER IF EXISTS product_search_car_update;
+DROP TRIGGER IF EXISTS product_search_brand_insert;
+DROP TRIGGER IF EXISTS product_search_brand_update;
 DROP TABLE IF EXISTS product_search;
 DROP VIEW IF EXISTS product_words;
 `;
@@ -201,10 +215,12 @@ DROP VIEW IF EXISTS product_words;
 const SEARCH = `
 ${DROP_SEARCH}
 CREATE VIEW product_words AS
-SELECT id AS product_id, id * 100 AS row, search_words(code, brand, model, year, year_to, position, corner, variant, tint, features) AS words
+SELECT id AS product_id, id * 100 AS row, brand,
+  search_words(code, brand, model, year, year_to, position, corner, variant, tint, features, (SELECT name_ar FROM brands WHERE name = brand)) AS words
 FROM window_products
 UNION ALL
-SELECT p.id, p.id * 100 + c.n, search_words(p.code, c.brand, c.model, c.year, c.year_to, p.position, p.corner, p.variant, p.tint, p.features)
+SELECT p.id, p.id * 100 + c.n, c.brand,
+  search_words(p.code, c.brand, c.model, c.year, c.year_to, p.position, p.corner, p.variant, p.tint, p.features, (SELECT name_ar FROM brands WHERE name = c.brand))
 FROM product_cars c JOIN window_products p ON p.id = c.product_id;
 CREATE VIRTUAL TABLE product_search USING fts5(words, prefix = '1 2 3 4');
 INSERT INTO product_search (rowid, words) SELECT row, words FROM product_words;
@@ -226,6 +242,20 @@ CREATE TRIGGER product_search_car_insert AFTER INSERT ON product_cars
 BEGIN
   INSERT INTO product_search (rowid, words) SELECT row, words FROM product_words WHERE product_id = new.product_id AND row = new.product_id * 100 + new.n;
 END;
+CREATE TRIGGER product_search_car_update AFTER UPDATE ON product_cars
+BEGIN
+  DELETE FROM product_search WHERE rowid = old.product_id * 100 + old.n;
+  INSERT INTO product_search (rowid, words) SELECT row, words FROM product_words WHERE product_id = new.product_id AND row = new.product_id * 100 + new.n;
+END;
+${['INSERT', 'UPDATE OF name, name_ar']
+  .map(
+    (change) => `CREATE TRIGGER product_search_brand_${change.split(' ')[0].toLowerCase()} AFTER ${change} ON brands
+BEGIN
+  DELETE FROM product_search WHERE rowid IN (SELECT row FROM product_words WHERE brand = new.name);
+  INSERT INTO product_search (rowid, words) SELECT row, words FROM product_words WHERE brand = new.name;
+END;`,
+  )
+  .join('\n')}
 CREATE TRIGGER product_search_car_delete AFTER DELETE ON product_cars
 BEGIN
   DELETE FROM product_search WHERE rowid = old.product_id * 100 + old.n;
@@ -267,6 +297,7 @@ export function openDb(path) {
       upgrade(db);
       db.exec(SCHEMA);
       db.exec(SEARCH);
+      tidyBrands(db);
       if (db.prepare('PRAGMA foreign_key_check').get()) throw new Error('The stock file could not be upgraded. Nothing was changed.');
     });
   }

@@ -1,5 +1,5 @@
 Car brand logos are trademarks of their owners and are shown only to identify car brands.
-The image files come from @cardog-icons/core and car-brand-logos (MIT, below) and simple-icons (CC0, MG).
+The image files come from @cardog-icons/core and car-brand-logos (MIT, below) and simple-icons (CC0: MG, Scania, MAN, Iveco, DAF).
 
 MIT License
 

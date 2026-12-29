@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import ar from '../locales/ar.js';
-import { BRANDS, findBrand } from '../locales/brands.js';
+import { BRANDS, findBrand, withAdded } from '../locales/brands.js';
 import en from '../locales/en.js';
 import { translate } from '../locales/index.js';
 import { CORNERS, FEATURES, POSITIONS, TINTS } from '../locales/glass.js';
@@ -58,4 +58,23 @@ test('brands are recognised in either language', () => {
 test('every brand marked as having a logo has one, and none is unused', () => {
   const files = readdirSync(new URL('../web/public/brands/', import.meta.url)).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
   assert.deepEqual(BRANDS.filter((b) => b.logo).map((b) => b.key).sort(), files.sort());
+});
+
+test('no two brands share a name', () => {
+  for (const b of BRANDS) for (const name of [b.en, b.ar, ...b.also]) assert.equal(findBrand(name), b, name);
+});
+
+test('brands added in the shop come first and are found in either language', () => {
+  const { list, find } = withAdded([
+    { id: 1, name: 'Zimmer', nameAr: 'زيمر', logo: 7 },
+    { id: 2, name: 'Plain', nameAr: '', logo: null },
+    { id: 3, name: 'GAC', nameAr: 'جي ايه سي', logo: 9 },
+  ]);
+  assert.equal(list.length, BRANDS.length + 2);
+  assert.deepEqual(list.slice(0, 3).map((b) => b.en), ['Zimmer', 'Plain', 'GAC']);
+  assert.equal(find('زيمر'), list[0]);
+  assert.equal(list[0].logo, '/api/added-brands/1/logo?n=7');
+  assert.deepEqual([list[1].ar, list[1].logo], ['Plain', null]);
+  assert.equal(find('gac motor').logo, '/api/added-brands/3/logo?n=9');
+  assert.equal(find('Toyota').logo, '/brands/toyota.webp');
 });

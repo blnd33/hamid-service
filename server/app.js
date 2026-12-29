@@ -4,6 +4,7 @@ import express from 'express';
 import { CURRENCIES } from '../locales/index.js';
 import * as auth from './auth.js';
 import { createBackups } from './backup.js';
+import * as brands from './brands.js';
 import * as cars from './cars.js';
 import * as shop from './customers.js';
 import { getSetting, setSetting } from './db.js';
@@ -48,7 +49,8 @@ export function createApp(db, { backups = createBackups(db, null) } = {}) {
   // Open to everyone
 
   api.get('/session', (req, res) => {
-    res.json({ employee: auth.sessionEmployee(db, readToken(req)), needsSetup: auth.needsSetup(db), currency: getSetting(db, 'currency') });
+    const employee = auth.sessionEmployee(db, readToken(req));
+    res.json({ employee, brands: employee ? brands.listAdded(db) : [], needsSetup: auth.needsSetup(db), currency: getSetting(db, 'currency') });
   });
 
   api.post('/setup', async (req, res) => {
@@ -138,6 +140,16 @@ export function createApp(db, { backups = createBackups(db, null) } = {}) {
   api.get('/cars/:id/photo', (req, res) => sendPhoto(res, cars.getCarPhoto(db, id(req))));
   api.put('/cars/:id/photo', express.raw({ type: () => true, limit: '4mb' }), (req, res) => res.json(cars.setCarPhoto(db, id(req), req.body)));
   api.delete('/cars/:id/photo', (req, res) => res.json(cars.setCarPhoto(db, id(req), null)));
+
+  api.get('/added-brands', (_req, res) => res.json(brands.listAdded(db)));
+  api.post('/added-brands', (req, res) => res.status(201).json(brands.addBrand(db, req.body)));
+  api.put('/added-brands/:id', (req, res) => res.json(brands.changeBrand(db, id(req), req.body)));
+  api.delete('/added-brands/:id', (req, res) => {
+    brands.removeBrand(db, id(req));
+    res.json({});
+  });
+  api.get('/added-brands/:id/logo', (req, res) => sendPhoto(res, brands.getBrandLogo(db, id(req))));
+  api.put('/added-brands/:id/logo', express.raw({ type: () => true, limit: '4mb' }), (req, res) => res.json(brands.setBrandLogo(db, id(req), req.body)));
 
   api.get('/sections', (_req, res) => res.json(inventory.listSections(db)));
   api.get('/movements', (req, res) => {

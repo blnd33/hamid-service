@@ -1,5 +1,5 @@
-import { findBrand } from '../locales/brands.js';
 import { arabicNames } from './arabic-names.js';
+import { brandOf } from './brands.js';
 import { refuseDuplicates, text } from './check.js';
 import { transaction } from './db.js';
 import { photoType } from './photos.js';
@@ -8,10 +8,7 @@ import { Problem } from './problem.js';
 // Cars to choose from when adding a window. Cars that windows already use belong to the list by themselves;
 // car_models holds only those someone added by hand or gave a photo.
 
-const readCar = (input) => {
-  const brand = text(input.brand, 'brand');
-  return [findBrand(brand)?.en ?? brand, text(input.model, 'model')];
-};
+const readCar = (db, input) => [brandOf(db, text(input.brand, 'brand')), text(input.model, 'model')];
 const keyOf = (car) => `${car.brand}\n${car.model}`.toLowerCase();
 
 /** Every car, by brand and name. `photo` is a number that changes with each new photo, or null. */
@@ -40,7 +37,7 @@ function getCar(db, id) {
 }
 
 export function addCar(db, input) {
-  const { lastInsertRowid } = refuseDuplicates(() => db.prepare('INSERT INTO car_models (brand, model) VALUES (?, ?)').run(...readCar(input)), 'carExists');
+  const { lastInsertRowid } = refuseDuplicates(() => db.prepare('INSERT INTO car_models (brand, model) VALUES (?, ?)').run(...readCar(db, input)), 'carExists');
   return getCar(db, Number(lastInsertRowid));
 }
 
@@ -53,7 +50,7 @@ function unusedCar(db, id) {
 export function renameCar(db, id, input) {
   return transaction(db, () => {
     unusedCar(db, id);
-    refuseDuplicates(() => db.prepare('UPDATE car_models SET brand = ?, model = ? WHERE id = ?').run(...readCar(input), id), 'carExists');
+    refuseDuplicates(() => db.prepare('UPDATE car_models SET brand = ?, model = ? WHERE id = ?').run(...readCar(db, input), id), 'carExists');
     return getCar(db, id);
   });
 }

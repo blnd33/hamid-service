@@ -1,4 +1,4 @@
-import { findBrand } from '../locales/brands.js';
+import { brandOf } from './brands.js';
 import { amount, count, refuseDuplicates, requestKey, text } from './check.js';
 import { customerBalance, getCustomer } from './customers.js';
 import { transaction } from './db.js';
@@ -18,17 +18,16 @@ const ACTIONS = {
 
 // Products
 
-function checkCar(input) {
+function checkCar(db, input) {
   const year = Number(input?.year);
   const yearTo = input.yearTo === undefined || input.yearTo === null || input.yearTo === '' ? year : Number(input.yearTo);
   if (!Number.isInteger(year) || year < 1900 || year > 2100) throw new Problem(400, 'year');
   if (!Number.isInteger(yearTo) || yearTo < year || yearTo > 2100 || yearTo - year >= MAX_YEARS) throw new Problem(400, 'yearTo', { max: MAX_YEARS });
-  const brand = text(input.brand, 'brand');
-  return { brand: findBrand(brand)?.en ?? brand, model: text(input.model, 'model'), year, yearTo };
+  return { brand: brandOf(db, text(input.brand, 'brand')), model: text(input.model, 'model'), year, yearTo };
 }
 
-function checkProduct(input) {
-  const car = checkCar(input);
+function checkProduct(db, input) {
+  const car = checkCar(db, input);
   if (!Object.hasOwn(POSITIONS, input.position)) throw new Problem(400, 'position');
   const needsCorner = NEEDS_CORNER.includes(input.position);
   if (needsCorner && !Object.hasOwn(CORNERS, input.corner ?? '')) throw new Problem(400, 'corner');
@@ -45,7 +44,7 @@ function checkProduct(input) {
     variant: text(input.variant, 'variant', { required: false }),
     tint: input.tint ?? '',
     features: Object.keys(FEATURES).filter((f) => features.includes(f)).join(' '),
-    cars: cars.map(checkCar),
+    cars: cars.map((c) => checkCar(db, c)),
     price: amount(input.price),
     cost: amount(input.cost),
   };
@@ -86,7 +85,7 @@ function saveProduct(db, id, product) {
 
 /** Only the owner may set prices; without `prices` any amounts sent are ignored. */
 export function createProduct(db, input, { prices = true } = {}) {
-  const product = checkProduct(prices ? input : { ...input, price: null, cost: null });
+  const product = checkProduct(db, prices ? input : { ...input, price: null, cost: null });
   return transaction(db, () => getProduct(db, saveProduct(db, null, product)));
 }
 
@@ -94,14 +93,14 @@ export function updateProduct(db, id, input, { prices = true } = {}) {
   return transaction(db, () => {
     const old = getProduct(db, id, { withCost: true });
     const kept = prices ? { cost: input.cost === undefined ? old.cost : input.cost } : { price: old.price, cost: old.cost };
-    saveProduct(db, id, checkProduct({ ...input, ...kept }));
+    saveProduct(db, id, checkProduct(db, { ...input, ...kept }));
     return getProduct(db, id);
   });
 }
 
 /** For importing, inside the caller's transaction. Finds the same window or adds it, making up a code if there is none. */
 export function findOrAddProduct(db, input) {
-  const product = checkProduct({ ...input, code: input.code || '-' });
+  const product = checkProduct(db, { ...input, code: input.code || '-' });
   const sameCode = input.code && db.prepare('SELECT id FROM window_products WHERE code = ?').get(product.code);
   const same = sameCode || findSame(db, product);
   if (same) return { id: same.id, isNew: false };

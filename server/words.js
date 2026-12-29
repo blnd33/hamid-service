@@ -8,9 +8,9 @@ const ANY_WINDOW = 'window glass زجاج زجاجه الزجاج جام جام�
 const squash = (text) => text.replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Every word that should find a window for one car. Squashed copies let CRV find CR-V. */
-export function searchWords(code, brand, model, year, yearTo, position, corner, variant, tint, features) {
+export function searchWords(code, brand, model, year, yearTo, position, corner, variant, tint, features, brandAr) {
   const known = findBrand(brand);
-  const otherNames = [known?.en, known?.ar, ...(known?.also ?? []), arabicNames(model)];
+  const otherNames = [brandAr, known?.en, known?.ar, ...(known?.also ?? []), arabicNames(model)];
   const years = Array.from({ length: yearTo - year + 1 }, (_, i) => year + i);
   const details = [POSITIONS[position], CORNERS[corner], TINTS[tint], ...features.split(' ').map((f) => FEATURES[f])];
   // "windshield" also finds rear glass, as people say "back windshield".

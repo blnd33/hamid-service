@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api } from './api.js';
+import { setBrands, useBrands } from './brand-store.js';
 import { Cars } from './cars.jsx';
 import { Customer, Customers, Reservations } from './customers.jsx';
 import { language, setCurrency, setLanguage, t } from './i18n.js';
@@ -81,6 +82,8 @@ function Root() {
 }
 
 function App({ onLanguage }) {
+  // Every page shows brands, so all are drawn again when one is added.
+  useBrands();
   const [session, setSession] = useState(null);
   const [error, setError] = useState(null);
   const refresh = useCallback(
@@ -88,6 +91,7 @@ function App({ onLanguage }) {
       api('/session')
         .then((s) => {
           setCurrency(s.currency);
+          setBrands(s.brands);
           setSession(s);
           setError(null);
         })

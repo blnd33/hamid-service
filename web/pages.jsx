@@ -5,11 +5,12 @@ import {
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useLoad, useSubmit } from './api.js';
+import { brandName } from './brand-store.js';
 import { POSITIONS } from '../locales/glass.js';
 import { ReservationList } from './customers.jsx';
 import { ProductDialog, ReserveDialog, ReturnDialog, StockDialog } from './forms.jsx';
 import { money, t } from './i18n.js';
-import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, brandName, carName, detailNames, pieces, useIsOwner, windowName } from './parts.jsx';
+import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, carName, detailNames, pieces, useIsOwner, windowName } from './parts.jsx';
 import { Photos } from './photos.jsx';
 import { BackupAlert } from './settings.jsx';
 import { notify } from './toasts.jsx';

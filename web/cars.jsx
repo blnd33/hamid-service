@@ -1,11 +1,13 @@
 import { Camera, Car, ImagePlus, Lock, Pencil, Plus, Search, Tag, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { BRANDS, findBrand } from '../locales/brands.js';
+import { useSearchParams } from 'react-router';
 import { normalize } from '../locales/normalize.js';
 import { api, useLoad, useSubmit } from './api.js';
-import { language, t } from './i18n.js';
-import { BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, brandName } from './parts.jsx';
-import { shrink } from './photos.jsx';
+import { BrandList, BrandPicker } from './brands.jsx';
+import { brandName, findBrand } from './brand-store.js';
+import { t } from './i18n.js';
+import { BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons } from './parts.jsx';
+import { drawPhoto } from './photos.jsx';
 import { notify } from './toasts.jsx';
 
 const sameBrand = (a, b) => (findBrand(a)?.key ?? normalize(a.trim())) === (findBrand(b)?.key ?? normalize(b.trim()));
@@ -13,32 +15,6 @@ const photoOf = (car) => (car.photo ? `/api/cars/${car.id}/photo?n=${car.photo}`
 
 /** The car's photo, or a drawn car when it has none. */
 const CarPhoto = ({ src }) => <span className={src ? 'car-photo' : 'car-photo none'}>{src ? <img src={src} alt="" loading="lazy" /> : <Car />}</span>;
-
-/** Type a brand in either language, or tap its logo. */
-export function BrandPicker({ value, onChange }) {
-  const chosen = findBrand(value);
-  const typed = normalize(value.trim());
-  const matches = chosen ? [chosen] : BRANDS.filter((b) => [b.en, b.ar, ...b.also].some((name) => normalize(name).startsWith(typed)));
-  return (
-    <>
-      <Field icon={Tag} label={t('product.brand')} hint={chosen ? null : t('product.brandHint')}>
-        <input required maxLength={80} autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} />
-      </Field>
-      {matches.length > 0 && (
-        <ul className="picker" aria-label={t('product.brand')}>
-          {matches.map((b) => (
-            <li key={b.key}>
-              <button type="button" aria-pressed={b === chosen} onClick={() => onChange(b === chosen ? '' : b[language()])}>
-                <BrandLogo brand={b.en} />
-                {b[language()]}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
-}
 
 /** The cars of one brand, with their photos. Typing in either language narrows them; any other name is allowed too. */
 export function CarPicker({ cars, brand, value, onChange, onAdd }) {
@@ -94,7 +70,7 @@ export function CarDialog({ car, onClose, onDone }) {
     if (!file) return;
     setPhotoError(null);
     try {
-      const small = await shrink(file, 640);
+      const small = await drawPhoto(file, { longest: 640 });
       setPhoto({ small, url: URL.createObjectURL(small) });
     } catch (error) {
       setPhotoError(error.message);
@@ -180,10 +156,43 @@ export function CarDialog({ car, onClose, onDone }) {
   );
 }
 
+/** Two lists in one place: the brands with their logos, and the shop's cars. */
 export function Cars() {
+  const [params, setParams] = useSearchParams();
+  const showCars = params.get('list') === 'cars';
+  const [query, setQuery] = useState('');
+  return (
+    <>
+      <header className="heading">
+        <h1>
+          <Car />
+          {t('nav.cars')}
+        </h1>
+      </header>
+      <div className="switch">
+        <button aria-pressed={!showCars} onClick={() => setParams({}, { replace: true })}>
+          <Tag />
+          {t('brand.list')}
+        </button>
+        <button aria-pressed={showCars} onClick={() => setParams({ list: 'cars' }, { replace: true })}>
+          <Car />
+          {t('car.list')}
+        </button>
+      </div>
+      <p className="intro">{showCars ? t('car.intro') : t('brand.intro')}</p>
+      <div className="narrow">
+        <Field icon={Search} label={showCars ? t('car.search') : t('brand.search')}>
+          <input type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </Field>
+      </div>
+      {showCars ? <CarList query={query} /> : <BrandList query={query} />}
+    </>
+  );
+}
+
+function CarList({ query }) {
   const { data, error, reload } = useLoad('/cars');
   const [editing, setEditing] = useState(null);
-  const [query, setQuery] = useState('');
   const words = normalize(query).split(' ').filter(Boolean);
   const found = data?.filter((c) => {
     const known = findBrand(c.brand);
@@ -193,23 +202,11 @@ export function Cars() {
   const brands = [...new Set(found?.map((c) => c.brand))];
   return (
     <>
-      <header className="heading">
-        <h1>
-          <Car />
-          {t('nav.cars')}
-        </h1>
-        <button className="primary" onClick={() => setEditing({ id: null, brand: '', model: '', photo: null, windows: 0 })}>
-          <Plus />
-          {t('car.add')}
-        </button>
-      </header>
-      <p className="intro">{t('car.intro')}</p>
+      <button className="primary" onClick={() => setEditing({ id: null, brand: '', model: '', photo: null, windows: 0 })}>
+        <Plus />
+        {t('car.add')}
+      </button>
       <ErrorNote>{error}</ErrorNote>
-      <div className="narrow">
-        <Field icon={Search} label={t('car.search')}>
-          <input type="search" autoComplete="off" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </Field>
-      </div>
       {found?.length === 0 && <Empty icon={Car}>{t('car.none')}</Empty>}
       {brands.map((brand) => (
         <section className="car-brand" key={brand}>
