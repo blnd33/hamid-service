@@ -80,32 +80,49 @@ function App({ onLanguage }) {
   const signOut = () => api('/logout', { method: 'POST' }).then(refresh, (e) => setError(e.message));
   const isOwner = me.role === 'owner';
   return (
-    <>
-      <header className="bar">
-        <div className="bar-top">
-          <Link className="brand" to="/">
-            <GlassIcon position="front" />
-            Hamid Service
-          </Link>
-          <nav aria-label={t('nav.main')}>
-            <NavLink to="/" end><LayoutDashboard />{t('nav.dashboard')}</NavLink>
-            <NavLink to="/inventory"><Package />{t('nav.inventory')}</NavLink>
-            <NavLink to="/sections"><Warehouse />{t('nav.sections')}</NavLink>
-            <NavLink to="/history"><HistoryIcon />{t('nav.history')}</NavLink>
-            {isOwner && <NavLink to="/employees"><Users />{t('nav.employees')}</NavLink>}
-          </nav>
-          <span className="who">
-            <span className="me">
-              <User />
-              <bdi>{me.name}</bdi>
-            </span>
-            <button onClick={signOut}>
-              <LogOut className="turns" />
-              <span className="word">{t('app.signOut')}</span>
-            </button>
-            <Tools onLanguage={onLanguage} />
+    <div className="app">
+      <aside className="side">
+        <Link className="brand" to="/">
+          <GlassIcon position="front" />
+          <span>Hamid Service</span>
+        </Link>
+        <nav aria-label={t('nav.main')}>
+          <NavLink to="/" end>
+            <LayoutDashboard />
+            {t('nav.dashboard')}
+          </NavLink>
+          <NavLink to="/inventory">
+            <Package />
+            {t('nav.inventory')}
+          </NavLink>
+          <NavLink to="/sections">
+            <Warehouse />
+            {t('nav.sections')}
+          </NavLink>
+          <NavLink to="/history">
+            <HistoryIcon />
+            {t('nav.history')}
+          </NavLink>
+          {isOwner && (
+            <NavLink to="/employees">
+              <Users />
+              {t('nav.employees')}
+            </NavLink>
+          )}
+        </nav>
+        <div className="account">
+          <Tools onLanguage={onLanguage} />
+          <span className="me">
+            <User />
+            <bdi>{me.name}</bdi>
           </span>
+          <button onClick={signOut}>
+            <LogOut className="turns" />
+            <span className="word">{t('app.signOut')}</span>
+          </button>
         </div>
+      </aside>
+      <header className="bar">
         <SearchBar />
       </header>
       <main>
@@ -120,7 +137,7 @@ function App({ onLanguage }) {
           <Route path="*" element={<p className="empty">{t('app.noPage')} <Link to="/">{t('app.goHome')}</Link></p>} />
         </Routes>
       </main>
-    </>
+    </div>
   );
 }
 
