@@ -69,6 +69,57 @@ test('an employee adds a product, stocks it, sells it and finds it', async () =>
   assert.equal(history.data[0].employee, 'Ali');
 });
 
+test('an employee never receives a cost or the reports', async () => {
+  const body = { code: 'P1', brand: 'Kia', model: 'Rio', year: 2020, position: 'rear', price: 500, cost: 300 };
+  const made = (await call('POST', '/products', { cookie: owner, body })).data;
+  const stock = (b) => call('POST', `/products/${made.id}/stock`, { cookie: worker, body: b });
+  await stock({ action: 'add', toSectionId: sectionId, quantity: 5, requestId: 'p1' });
+  await stock({ action: 'sell', fromSectionId: sectionId, quantity: 1, requestId: 'p2' });
+  const supplier = (await call('POST', '/suppliers', { cookie: owner, body: { name: 'Glass Co' } })).data;
+  const items = [{ productId: made.id, quantity: 1, unitCost: 777 }];
+  assert.equal((await call('POST', '/orders', { cookie: worker, body: { supplierId: supplier.id, items, requestId: 'o1' } })).status, 403);
+  assert.equal((await call('POST', '/orders', { cookie: owner, body: { supplierId: supplier.id, items, requestId: 'o1' } })).status, 201);
+  for (const path of [`/products/${made.id}`, '/products', '/movements', '/orders', '/reservations', '/customers', '/summary', '/reorder'])
+    assert.doesNotMatch(JSON.stringify((await call('GET', path, { cookie: worker })).data), /cost|profit/i, path);
+  assert.equal((await call('GET', `/products/${made.id}`, { cookie: owner })).data.cost, 300);
+  for (const path of ['/reports', '/settings/backups', '/backup']) assert.equal((await call('GET', path, { cookie: worker })).status, 403, path);
+  assert.equal((await call('POST', '/import', { cookie: worker, body: {} })).status, 403);
+  await call('PUT', `/products/${made.id}`, { cookie: worker, body: { ...body, price: 1, cost: 1 } });
+  const kept = (await call('GET', `/products/${made.id}`, { cookie: owner })).data;
+  assert.deepEqual([kept.price, kept.cost], [500, 300]);
+  assert.equal((await call('GET', '/reports', { cookie: owner })).data.totals.profit, 200);
+});
+
+test('photos are checked, limited, and only shown to signed-in people', async () => {
+  const send = (bytes, type) => fetch(`${base}/products/${productId}/photos`, { method: 'POST', headers: { cookie: worker, 'content-type': type }, body: bytes });
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(50)]);
+  assert.equal((await send(Buffer.from('<svg onload=alert(1)>'), 'image/jpeg')).status, 400);
+  const res = await send(jpeg, 'image/jpeg');
+  assert.equal(res.status, 201);
+  const [photo] = (await res.json()).photos;
+  const shown = await fetch(`${base}/photos/${photo}`, { headers: { cookie: worker } });
+  assert.equal(shown.headers.get('content-type'), 'image/jpeg');
+  assert.equal(shown.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await shown.arrayBuffer()), jpeg);
+  assert.equal((await fetch(`${base}/photos/${photo}`)).status, 401);
+  for (let i = 0; i < 3; i++) await send(jpeg, 'image/jpeg');
+  assert.equal((await send(jpeg, 'image/jpeg')).status, 400);
+  assert.equal((await call('DELETE', `/photos/${photo}`, { cookie: worker })).data.photos.length, 3);
+});
+
+test('the owner chooses the currency everyone sees', async () => {
+  assert.equal((await call('PUT', '/settings', { cookie: worker, body: { currency: 'IQD' } })).status, 403);
+  assert.equal((await call('PUT', '/settings', { cookie: owner, body: { currency: 'Gold' } })).status, 400);
+  await call('PUT', '/settings', { cookie: owner, body: { currency: 'IQD' } });
+  assert.equal((await call('GET', '/session', { cookie: worker })).data.currency, 'IQD');
+});
+
+test('the owner can download a working copy of the stock', async () => {
+  const res = await fetch(`${base}/backup`, { headers: { cookie: owner } });
+  assert.match(res.headers.get('content-disposition'), /attachment; filename="?stock-.*\.db"?$/);
+  assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 15).toString(), 'SQLite format 3');
+});
+
 test('mistakes get a clear status and message', async () => {
   assert.equal((await call('GET', '/products/9999', { cookie: worker })).status, 404);
   assert.equal((await call('GET', '/nothing', { cookie: worker })).status, 404);

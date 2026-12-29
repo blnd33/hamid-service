@@ -5,6 +5,7 @@ import ar from '../locales/ar.js';
 import { BRANDS, findBrand } from '../locales/brands.js';
 import en from '../locales/en.js';
 import { translate } from '../locales/index.js';
+import { CORNERS, FEATURES, POSITIONS, TINTS } from '../server/details.js';
 
 const placeholders = (m) => [...new Set(JSON.stringify(m).match(/\{\w+\}/g))].sort();
 const plain = (s) => s.replace(/[\u2068\u2069]/g, '');
@@ -22,6 +23,16 @@ test('every message the code asks for exists', () => {
   ];
   assert.ok(used.length > 60);
   for (const key of used) assert.ok(key in en, key);
+});
+
+test('every glass type, side, tint and detail has a name', () => {
+  const keys = [
+    ...Object.keys(POSITIONS).flatMap((p) => [`position.${p}`, `position.${p}Window`, `position.${p}Short`]),
+    ...Object.keys(CORNERS).map((c) => `corner.${c}`),
+    ...Object.keys(TINTS).map((x) => `tint.${x}`),
+    ...Object.keys(FEATURES).map((f) => `feature.${f}`),
+  ];
+  for (const key of keys) assert.ok(key in en, key);
 });
 
 test('plurals follow each language', () => {

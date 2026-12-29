@@ -13,8 +13,8 @@ db.exec(`
   CREATE TEMP TABLE copies AS
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${COUNT / 200 - 1})
     SELECT p.id AS source, p.id + i * 1000 AS id, i FROM window_products p, n;
-  INSERT INTO window_products (id, code, brand, model, year, position, variant)
-    SELECT c.id, code || '-V' || i, brand, model, year, position, variant || ' Type ' || i FROM copies c JOIN window_products p ON p.id = c.source;
+  INSERT INTO window_products (id, code, brand, model, year, year_to, position, variant)
+    SELECT c.id, code || '-V' || i, brand, model, year, year_to, position, variant || ' Type ' || i FROM copies c JOIN window_products p ON p.id = c.source;
   INSERT INTO inventory_locations SELECT c.id, section_id, quantity FROM copies c JOIN inventory_locations l ON l.product_id = c.source;
   COMMIT;`);
 if (db.prepare('SELECT count(*) AS n FROM window_products').get().n !== COUNT) throw new Error('Wrong number of products.');

@@ -4,6 +4,7 @@ import en from './en.js';
 const MESSAGES = { en, ar };
 // Western digits in both languages, to match product codes and years.
 export const LOCALES = { en: 'en', ar: 'ar-u-nu-latn' };
+export const CURRENCIES = ['IQD', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'JOD', 'SYP', 'LBP', 'EGP', 'TRY', 'IRR'];
 const plurals = Object.fromEntries(Object.entries(LOCALES).map(([lang, locale]) => [lang, new Intl.PluralRules(locale)]));
 const numbers = Object.fromEntries(Object.entries(LOCALES).map(([lang, locale]) => [lang, new Intl.NumberFormat(locale)]));
 
@@ -23,5 +24,7 @@ export function translate(lang, key, values = {}) {
 /** The message for an error code. A `field` value is itself the name of a form field. */
 export function errorMessage(lang, code, values = {}) {
   const field = values.field && translate(lang, `field.${values.field}`);
-  return translate(lang, `error.${code}`, { ...values, field });
+  // Amounts travel in hundredths.
+  const amount = values.amount === undefined ? undefined : values.amount / 100;
+  return translate(lang, `error.${code}`, { ...values, field, amount });
 }

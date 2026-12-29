@@ -116,11 +116,11 @@ test('product details are checked', () => {
   const ok = { code: 'X', brand: 'Kia', model: 'Rio', year: 2019, position: 'rear' };
   assert.throws(() => inv.createProduct(db, { ...ok, brand: ' ' }), /brand/i);
   assert.throws(() => inv.createProduct(db, { ...ok, year: 20 }), /year/i);
-  assert.throws(() => inv.createProduct(db, { ...ok, position: 'side' }), /front or rear/i);
+  assert.throws(() => inv.createProduct(db, { ...ok, position: 'side' }), /type of glass/i);
 });
 
 test('editing a product keeps its stock', () => {
-  const edited = inv.updateProduct(db, camry.id, { ...camry, year: 2021 });
+  const edited = inv.updateProduct(db, camry.id, { ...camry, year: 2021, yearTo: 2021 });
   assert.equal(edited.year, 2021);
   assert.equal(edited.total, 6);
 });

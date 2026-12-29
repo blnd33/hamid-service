@@ -1,9 +1,17 @@
-import { existsSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { CURRENCIES } from '../locales/index.js';
 import * as auth from './auth.js';
+import { createBackups } from './backup.js';
+import * as shop from './customers.js';
+import { getSetting, setSetting } from './db.js';
+import { importRows } from './import.js';
 import * as inventory from './inventory.js';
+import * as orders from './orders.js';
+import { addPhoto, getPhoto, removePhoto } from './photos.js';
 import { Problem } from './problem.js';
+import { report } from './reports.js';
 import { findProducts } from './search.js';
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url));
@@ -18,12 +26,14 @@ const whole = (value, fallback, max = Number.MAX_SAFE_INTEGER) => {
 const readToken = (req) => req.headers.cookie?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]+)`))?.[1];
 const isThisComputer = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
 
-export function createApp(db) {
+export function createApp(db, { backups = createBackups(db, null) } = {}) {
   const app = express();
   const api = express.Router();
   const failures = new Map();
   app.disable('x-powered-by');
-  app.use('/api', express.json({ limit: '20kb' }), (req, res, next) => {
+  // Only the import may send a lot at once.
+  app.use('/api/import', express.json({ limit: '5mb' }));
+  app.use('/api', express.json({ limit: '100kb' }), (req, res, next) => {
     req.body ??= {};
     res.set('cache-control', 'no-store');
     next();
@@ -37,7 +47,7 @@ export function createApp(db) {
   // Open to everyone
 
   api.get('/session', (req, res) => {
-    res.json({ employee: auth.sessionEmployee(db, readToken(req)), needsSetup: auth.needsSetup(db) });
+    res.json({ employee: auth.sessionEmployee(db, readToken(req)), needsSetup: auth.needsSetup(db), currency: getSetting(db, 'currency') });
   });
 
   api.post('/setup', async (req, res) => {
@@ -79,22 +89,43 @@ export function createApp(db) {
   });
 
   api.get('/products', (req, res) => {
-    const { q, sectionId, brand, stock, limit, offset } = req.query;
+    const { q, sectionId, brand, stock, position, limit, offset } = req.query;
     res.json(findProducts(db, {
       q: typeof q === 'string' ? q : '',
       sectionId: whole(sectionId),
       brand: typeof brand === 'string' ? brand : undefined,
       stock: typeof stock === 'string' ? stock : undefined,
+      position: typeof position === 'string' ? position : undefined,
       limit: whole(limit, 20, 100),
       offset: whole(offset, 0),
     }));
   });
-  api.post('/products', (req, res) => res.status(201).json(inventory.createProduct(db, req.body)));
-  api.get('/products/:id', (req, res) => res.json(inventory.getProduct(db, whole(req.params.id, 0))));
-  api.put('/products/:id', (req, res) => res.json(inventory.updateProduct(db, whole(req.params.id, 0), req.body)));
-  api.post('/products/:id/stock', (req, res) => {
-    res.json(inventory.moveStock(db, { ...req.body, productId: whole(req.params.id, 0), employeeId: req.employee.id }));
+  const isOwner = (req) => req.employee.role === 'owner';
+  const id = (req) => whole(req.params.id, 0);
+  const product = (req, productId = id(req)) => inventory.getProduct(db, productId, { withCost: isOwner(req) });
+  api.post('/products', (req, res) => {
+    const made = inventory.createProduct(db, req.body, { prices: isOwner(req) });
+    res.status(201).json(product(req, made.id));
   });
+  api.get('/products/:id', (req, res) => res.json(product(req)));
+  api.put('/products/:id', (req, res) => {
+    inventory.updateProduct(db, id(req), req.body, { prices: isOwner(req) });
+    res.json(product(req));
+  });
+  api.post('/products/:id/stock', (req, res) => {
+    inventory.moveStock(db, { ...req.body, productId: id(req), employeeId: req.employee.id });
+    res.json(product(req));
+  });
+  api.post('/products/:id/photos', express.raw({ type: () => true, limit: '4mb' }), (req, res) => {
+    addPhoto(db, id(req), req.body);
+    res.status(201).json(product(req));
+  });
+  api.get('/photos/:id', (req, res) => {
+    const { type, data } = getPhoto(db, id(req));
+    // A photo never changes under its number, so each device may keep it.
+    res.set({ 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(data);
+  });
+  api.delete('/photos/:id', (req, res) => res.json(product(req, removePhoto(db, id(req)))));
   api.get('/sections', (_req, res) => res.json(inventory.listSections(db)));
   api.get('/movements', (req, res) => {
     const { productId, before, limit } = req.query;
@@ -103,10 +134,35 @@ export function createApp(db) {
   api.get('/brands', (_req, res) => res.json(inventory.listBrands(db)));
   api.get('/summary', (_req, res) => res.json(inventory.summary(db)));
 
+  const by = (req) => ({ ...req.body, employeeId: req.employee.id });
+  api.get('/customers', (req, res) => {
+    const { q, owing } = req.query;
+    res.json(shop.listCustomers(db, { q: typeof q === 'string' ? q : '', owing: owing === '1' }));
+  });
+  api.post('/customers', (req, res) => res.status(201).json(shop.createCustomer(db, req.body)));
+  api.get('/customers/:id', (req, res) => res.json(shop.customerPage(db, id(req))));
+  api.put('/customers/:id', (req, res) => res.json(shop.updateCustomer(db, id(req), req.body)));
+  api.post('/customers/:id/payments', (req, res) => res.json(shop.addPayment(db, { ...by(req), customerId: id(req) })));
+
+  api.get('/reservations', (req, res) => res.json(shop.listReservations(db, { productId: whole(req.query.productId) })));
+  api.post('/reservations', (req, res) => res.status(201).json(shop.reserve(db, by(req))));
+  api.delete('/reservations/:id', (req, res) => {
+    shop.cancelReservation(db, id(req));
+    res.json({});
+  });
+
+  api.get('/orders', (req, res) => res.json(orders.listOrders(db, { withCost: isOwner(req) })));
+  api.get('/reorder', (_req, res) => res.json(orders.reorderList(db)));
+  api.get('/suppliers', (_req, res) => res.json(orders.listSuppliers(db)));
+  api.post('/orders/:id/receive', (req, res) => {
+    orders.receive(db, { ...by(req), orderId: id(req) });
+    res.json({});
+  });
+
   // Owner only
 
   const ownerOnly = (req, _res, next) => {
-    if (req.employee.role !== 'owner') throw new Problem(403, 'ownerOnly');
+    if (!isOwner(req)) throw new Problem(403, 'ownerOnly');
     next();
   };
   api.post('/sections', ownerOnly, (req, res) => res.status(201).json(inventory.createSection(db, req.body)));
@@ -117,6 +173,37 @@ export function createApp(db) {
     const id = whole(req.params.id, 0);
     if (id === req.employee.id && req.body.active === false) throw new Problem(400, 'ownAccount');
     res.json(await auth.updateEmployee(db, id, req.body));
+  });
+
+  api.post('/suppliers', ownerOnly, (req, res) => res.status(201).json(orders.saveSupplier(db, null, req.body)));
+  api.put('/suppliers/:id', ownerOnly, (req, res) => res.json(orders.saveSupplier(db, id(req), req.body)));
+  api.post('/orders', ownerOnly, (req, res) => res.status(201).json(orders.createOrder(db, by(req))));
+  api.delete('/orders/:id', ownerOnly, (req, res) => {
+    orders.cancelOrder(db, id(req));
+    res.json({});
+  });
+  api.get('/reports', ownerOnly, (req, res) => res.json(report(db, req.query)));
+  api.post('/import', ownerOnly, (req, res) => res.json(importRows(db, by(req))));
+
+  api.put('/settings', ownerOnly, (req, res) => {
+    const { currency } = req.body;
+    if (currency !== '' && !CURRENCIES.includes(currency)) throw new Problem(400, 'currency');
+    setSetting(db, 'currency', currency);
+    res.json({});
+  });
+  api.get('/settings/backups', ownerOnly, (req, res) => res.json({ ...backups.status(), here: isThisComputer(req) }));
+  api.post('/settings/backups', ownerOnly, async (req, res) => {
+    if (req.body.second !== undefined) {
+      // A folder path only makes sense to someone sitting at the shop computer.
+      if (!isThisComputer(req)) throw new Problem(403, 'backupHere');
+      backups.setFolder(req.body.second);
+    }
+    await backups.run();
+    res.json({ ...backups.status(), here: isThisComputer(req) });
+  });
+  api.get('/backup', ownerOnly, async (_req, res) => {
+    const { path, name } = await backups.download();
+    res.download(path, name, () => rmSync(path, { force: true }));
   });
 
   api.use(() => {
