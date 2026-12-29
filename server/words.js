@@ -1,7 +1,7 @@
 import { findBrand } from '../locales/brands.js';
 import { normalize } from '../locales/normalize.js';
 import { MODELS } from './arabic-names.js';
-import { CORNERS, FEATURES, POSITIONS, TINTS } from './details.js';
+import { CORNERS, FEATURES, POSITIONS, TINTS } from '../locales/glass.js';
 
 const ANY_WINDOW = 'window glass زجاج زجاجه الزجاج جام جامه الجام نافذه';
 

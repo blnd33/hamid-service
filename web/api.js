@@ -8,8 +8,9 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
     res = await fetch(`/api${path}`, {
       method,
       signal,
-      headers: body && { 'content-type': 'application/json' },
-      body: body && JSON.stringify(body),
+      // A photo is sent as it is; everything else as JSON.
+      headers: body && { 'content-type': body instanceof Blob ? body.type : 'application/json' },
+      body: body instanceof Blob ? body : body && JSON.stringify(body),
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;

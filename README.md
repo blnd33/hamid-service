@@ -11,9 +11,23 @@ Car window stock for the shop: find any window as you type, see every section th
 
 Leave the window open while the shop is working. Other computers and phones on the same network open the "Other devices" address it prints. If Windows asks about network access, allow it for **private networks only**. Traffic is not encrypted, so use a trusted, password-protected Wi-Fi and do not open the port to the internet.
 
+## What it does
+
+| Page | Use it to |
+|---|---|
+| Inventory | Find, add, sell, move and photograph windows. One window can cover several years (2018-2024) and several cars |
+| Customers | See what each customer bought and still owes, and record payments |
+| Reservations | Hold pieces for a customer, so nobody else can sell them |
+| Orders | See what to reorder, order it from a supplier, and receive it into a section |
+| History | See every movement, and take back a sold window |
+| Reports (owner) | Sales and profit by day, month and employee, best sellers and stock that does not move |
+| Settings (owner) | Choose the currency, set up backups, and import a stock list from Excel or CSV |
+
+Only the owner sees cost and profit, and only the owner can change prices and costs on a window. Employees can change the price of a single sale.
+
 ## Arabic and English
 
-The button at the top switches language, and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. Car brands are listed in `locales/brands.js` and Arabic model names in `server/arabic-names.js`; add any that are missing, then raise `SEARCH_VERSION` in `server/db.js`.
+The language button switches between them (in the side menu, or at the top on phones), and each device remembers its own choice. Search works in both: `تويوتا كامري 2020 خلفي` finds a window saved as Toyota Camry 2020 rear. Car brands are listed in `locales/brands.js` and Arabic model names in `server/arabic-names.js`; add any that are missing, then raise `VERSION` in `server/db.js`.
 
 ## Brands and low stock
 
@@ -35,11 +49,20 @@ The app always needs the shop computer to be on. Stock is never stored on the de
 
 ## Back it up
 
-All stock is in one file: `data/stock.db`. Close the system, copy that file somewhere safe, then start it again. It is never uploaded to GitHub.
+The system saves a copy every day while it is running, in `data/backups`. It keeps the last 30 days, and one copy a month for a year.
+
+Those copies are on the same computer. In **Settings**, also enter a folder on a USB drive or in OneDrive or Google Drive, so the stock survives if the computer breaks. **Back up now** and **Download a copy** are there too. Nothing is uploaded to GitHub.
+
+To go back to a copy:
+
+1. Close the system.
+2. In the `data` folder, move `stock.db` somewhere else, with `stock.db-wal` and `stock.db-shm` if they are there.
+3. Copy the backup you want into `data` and rename it to `stock.db`.
+4. Start the system.
 
 ## Update it
 
-After getting new code, close the system, run `npm install`, then start it again. Your stock is kept.
+After getting new code, close the system, run `npm install`, then start it again. Your stock is kept, and a copy from before the update is saved in `data/backups`.
 
 ## For developers
 
@@ -50,4 +73,4 @@ After getting new code, close the system, run `npm install`, then start it again
 | `npm run test:speed` | Times searches against 20,000 products |
 | `npm run dev` | Live-reloading website, alongside `npm start` |
 
-`PORT` and `HAMID_DB` change the port and the stock file. The design is in [docs/superpowers/specs](docs/superpowers/specs/2026-12-29-window-inventory-design.md).
+`PORT` and `HAMID_DB` change the port and the stock file. The designs are in [docs/superpowers/specs](docs/superpowers/specs).

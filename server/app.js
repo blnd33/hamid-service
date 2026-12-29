@@ -139,7 +139,7 @@ export function createApp(db, { backups = createBackups(db, null) } = {}) {
     const { q, owing } = req.query;
     res.json(shop.listCustomers(db, { q: typeof q === 'string' ? q : '', owing: owing === '1' }));
   });
-  api.post('/customers', (req, res) => res.status(201).json(shop.createCustomer(db, req.body)));
+  api.post('/customers', (req, res) => res.status(201).json((req.body.reuse ? shop.customerNamed : shop.createCustomer)(db, req.body)));
   api.get('/customers/:id', (req, res) => res.json(shop.customerPage(db, id(req))));
   api.put('/customers/:id', (req, res) => res.json(shop.updateCustomer(db, id(req), req.body)));
   api.post('/customers/:id/payments', (req, res) => res.json(shop.addPayment(db, { ...by(req), customerId: id(req) })));

@@ -25,6 +25,18 @@ export function createCustomer(db, input) {
   return getCustomer(db, Number(lastInsertRowid));
 }
 
+/** The customer someone means by a typed name: the one already on the list, or a new one. */
+export function customerNamed(db, input) {
+  const [name, phone] = readCustomer(input);
+  const digits = (value) => value.replace(/\D/g, '');
+  const same = db
+    .prepare('SELECT id, phone FROM customers WHERE lower(name) = lower(?)')
+    .all(name)
+    .filter((c) => !phone || digits(c.phone) === digits(phone));
+  if (same.length > 1) throw new Problem(409, 'whichCustomer');
+  return same.length ? getCustomer(db, same[0].id) : createCustomer(db, input);
+}
+
 export function updateCustomer(db, id, input) {
   refuseDuplicates(() => db.prepare('UPDATE customers SET name = ?, phone = ?, note = ? WHERE id = ?').run(...readCustomer(input), id), 'customerExists');
   return getCustomer(db, id);

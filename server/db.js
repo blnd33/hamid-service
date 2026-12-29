@@ -175,7 +175,7 @@ CREATE INDEX IF NOT EXISTS order_items_by_order ON order_items (order_id);
 CREATE INDEX IF NOT EXISTS order_items_open ON order_items (product_id) WHERE received < quantity;
 `;
 
-// Raise this whenever a table, server/words.js, server/details.js or the index changes.
+// Raise this whenever a table, server/words.js, locales/glass.js or the index changes.
 const VERSION = 4;
 const DROP_SEARCH = `
 DROP TRIGGER IF EXISTS product_search_insert;

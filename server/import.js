@@ -1,7 +1,7 @@
 import { normalize } from '../locales/normalize.js';
 import { requestKey, text } from './check.js';
 import { transaction } from './db.js';
-import { CORNERS, POSITIONS } from './details.js';
+import { CORNERS, POSITIONS } from '../locales/glass.js';
 import { applyMove, findOrAddProduct } from './inventory.js';
 import { Problem } from './problem.js';
 

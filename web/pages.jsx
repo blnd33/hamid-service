@@ -1,13 +1,17 @@
 import {
-  Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, LogIn, Package, PackagePlus, PackageSearch, PackageX,
-  Pencil, Plus, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Users, Warehouse,
+  Banknote, Bookmark, Boxes, Car, ChevronLeft, ChevronRight, CircleCheck, FilterX, History as HistoryIcon, KeyRound, LayoutDashboard, LayoutGrid, Lock, LogIn, Package, PackagePlus, PackageSearch, PackageX,
+  Layers, Pencil, Plus, Settings2, Shield, ShoppingCart, TriangleAlert, User, UserCheck, UserPlus, UserX, Users, Warehouse,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { api, useLoad, useSubmit } from './api.js';
-import { ProductDialog, StockDialog } from './forms.jsx';
-import { t } from './i18n.js';
-import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, brandName, carName, pieces, windowName } from './parts.jsx';
+import { POSITIONS } from '../locales/glass.js';
+import { ReservationList } from './customers.jsx';
+import { ProductDialog, ReserveDialog, ReturnDialog, StockDialog } from './forms.jsx';
+import { money, t } from './i18n.js';
+import { ACTION_ICON, Availability, BrandLogo, Dialog, Empty, ErrorNote, Field, FormButtons, GlassIcon, Movements, ProductLine, ProductName, brandName, carName, detailNames, pieces, useIsOwner, windowName } from './parts.jsx';
+import { Photos } from './photos.jsx';
+import { BackupAlert } from './settings.jsx';
 import { notify } from './toasts.jsx';
 
 export function Dashboard() {
@@ -15,6 +19,7 @@ export function Dashboard() {
   const { data: sections } = useLoad('/sections');
   const { data: moves } = useLoad('/movements?limit=8');
   const { data: brands } = useLoad('/brands');
+  const isOwner = useIsOwner();
   if (!s) return <ErrorNote>{error}</ErrorNote>;
   return (
     <>
@@ -22,6 +27,7 @@ export function Dashboard() {
         <LayoutDashboard />
         {t('nav.dashboard')}
       </h1>
+      {isOwner && <BackupAlert />}
       <ul className="stats">
         <Stat icon={Boxes} label={t('stat.pieces')} value={s.pieces} to="/inventory" />
         <Stat icon={Car} label={t('stat.windows')} value={s.products} to="/inventory" />
@@ -144,12 +150,13 @@ export function Inventory() {
   const section = params.get('section') ?? '';
   const brand = params.get('brand') ?? '';
   const stock = params.get('stock') ?? '';
+  const position = params.get('type') ?? '';
   const { data: brands } = useLoad('/brands');
   const page = Math.max(0, Number.parseInt(params.get('page'), 10) || 0);
-  const query = new URLSearchParams({ q, limit: PAGE, offset: page * PAGE, ...(section && { sectionId: section }), ...(brand && { brand }), ...(stock && { stock }) });
+  const query = new URLSearchParams({ q, limit: PAGE, offset: page * PAGE, ...(section && { sectionId: section }), ...(brand && { brand }), ...(stock && { stock }), ...(position && { position }) });
   const { data, error } = useLoad(`/products?${query}`);
   const change = (next) => {
-    const all = { q, section, brand, stock, page: '', ...next };
+    const all = { q, section, brand, stock, type: position, page: '', ...next };
     setParams(Object.fromEntries(Object.entries(all).filter(([, v]) => v)));
   };
   return (
@@ -175,6 +182,16 @@ export function Inventory() {
             ))}
           </select>
         </Field>
+        <Field icon={Layers} label={t('inventory.type')}>
+          <select value={position} onChange={(e) => change({ type: e.target.value })}>
+            <option value="">{t('inventory.allTypes')}</option>
+            {Object.keys(POSITIONS).map((p) => (
+              <option key={p} value={p}>
+                {t(`position.${p}`)}
+              </option>
+            ))}
+          </select>
+        </Field>
         <Field icon={CircleCheck} label={t('inventory.stock')}>
           <select value={stock} onChange={(e) => change({ stock: e.target.value })}>
             <option value="">{t('inventory.anyStock')}</option>
@@ -193,8 +210,8 @@ export function Inventory() {
             ))}
           </select>
         </Field>
-        {(q || section || brand || stock) && (
-          <button onClick={() => change({ q: '', section: '', brand: '', stock: '' })}>
+        {(q || section || brand || stock || position) && (
+          <button onClick={() => change({ q: '', section: '', brand: '', stock: '', type: '' })}>
             <FilterX />
             {t('inventory.clear')}
           </button>
@@ -213,7 +230,7 @@ export function Inventory() {
           </li>
         ))}
       </ul>
-      {data?.total === 0 && <Empty icon={PackageSearch}>{q || section || brand || stock ? t('inventory.noneHere') : t('inventory.none')}</Empty>}
+      {data?.total === 0 && <Empty icon={PackageSearch}>{q || section || brand || stock || position ? t('inventory.noneHere') : t('inventory.none')}</Empty>}
       {data?.total > PAGE && (
         <nav className="pager" aria-label={t('inventory.pages')}>
           <button disabled={!page} onClick={() => change({ page: String(page - 1 || '') })}>
@@ -238,14 +255,21 @@ export function Product() {
   const { id } = useParams();
   const { data: p, error, isCurrent, reload } = useLoad(`/products/${id}`);
   const { data: moves, reload: reloadMoves } = useLoad(`/movements?limit=20&productId=${id}`);
+  const { data: held, reload: reloadHeld } = useLoad(`/reservations?productId=${id}`);
+  const isOwner = useIsOwner();
   const [dialog, setDialog] = useState(null);
   if (!p || !isCurrent) return <ErrorNote>{error}</ErrorNote>;
   const close = () => setDialog(null);
-  const done = () => {
-    close();
+  const refresh = () => {
     reload();
     reloadMoves();
+    reloadHeld();
   };
+  const done = () => {
+    close();
+    refresh();
+  };
+  const details = detailNames(p);
   return (
     <>
       <header className="heading product">
@@ -268,6 +292,50 @@ export function Product() {
         </button>
       </header>
       <ErrorNote>{error}</ErrorNote>
+      {(p.price !== null || details.length > 0 || p.cars.length > 0) && (
+        <dl className="facts">
+          {p.price !== null && (
+            <>
+              <dt>
+                <Banknote /> {t('product.price')}
+              </dt>
+              <dd>
+                <b>{money(p.price)}</b>
+              </dd>
+            </>
+          )}
+          {isOwner && p.cost !== null && (
+            <>
+              <dt>
+                <Lock /> {t('product.cost')}
+              </dt>
+              <dd>{money(p.cost)}</dd>
+            </>
+          )}
+          {details.length > 0 && (
+            <>
+              <dt>
+                <Settings2 /> {t('feature.label')}
+              </dt>
+              <dd>{details.join(t('comma'))}</dd>
+            </>
+          )}
+          {p.cars.length > 0 && (
+            <>
+              <dt>
+                <Car /> {t('product.cars')}
+              </dt>
+              <dd>
+                {p.cars.map((c, i) => (
+                  <bdi key={i} className="car">
+                    {carName(c)}
+                  </bdi>
+                ))}
+              </dd>
+            </>
+          )}
+        </dl>
+      )}
       <table className="stock">
         <caption>
           <Warehouse /> {t('product.stored')}
@@ -307,7 +375,15 @@ export function Product() {
             <th scope="row">{t('product.total')}</th>
             <td>{p.total}</td>
             <td className="buttons">
+              {p.reserved > 0 && <span>{t('stock.reservedCount', { count: p.reserved })}</span>}
+              {p.onOrder > 0 && <span>{t('stock.onOrder', { count: p.onOrder })}</span>}
               <Availability level={p.level} />
+              {p.total > p.reserved && (
+                <button onClick={() => setDialog({ reserve: true })}>
+                  <Bookmark />
+                  {t('reserve.button')}
+                </button>
+              )}
               <button className="primary" onClick={() => setDialog({ action: 'add' })}>
                 <PackagePlus />
                 {t('action.addTitle')}
@@ -316,12 +392,24 @@ export function Product() {
           </tr>
         </tfoot>
       </table>
-      <h2>
+      {held?.length > 0 && (
+        <section>
+          <h2>
+            <Bookmark />
+            {t('nav.reservations')}
+          </h2>
+          <ReservationList items={held} onChange={refresh} showProduct={false} />
+        </section>
+      )}
+      <Photos product={p} onChange={reload} />
+      <h2 className="spaced">
         <HistoryIcon />
         {t('product.history')}
       </h2>
-      {moves?.length ? <Movements items={moves} showProduct={false} /> : <Empty icon={HistoryIcon}>{t('product.noHistory')}</Empty>}
+      {moves?.length ? <Movements items={moves} showProduct={false} onReturn={(sale) => setDialog({ sale })} /> : <Empty icon={HistoryIcon}>{t('product.noHistory')}</Empty>}
       {dialog?.action && <StockDialog product={p} action={dialog.action} fromSectionId={dialog.from} onClose={close} onDone={done} />}
+      {dialog?.sale && <ReturnDialog sale={dialog.sale} onClose={close} onDone={done} />}
+      {dialog?.reserve && <ReserveDialog product={p} onClose={close} onDone={done} />}
       {dialog?.edit && <ProductDialog product={p} onClose={close} onDone={done} />}
     </>
   );
@@ -330,7 +418,8 @@ export function Product() {
 export function History() {
   const [older, setOlder] = useState([]);
   const [ended, setEnded] = useState(false);
-  const { data, error } = useLoad('/movements?limit=50');
+  const { data, error, reload } = useLoad('/movements?limit=50');
+  const [returning, setReturning] = useState(null);
   // The newest page can refresh on its own, so drop anything already shown.
   const items = data ? [...data, ...older.filter((m) => m.id < data.at(-1)?.id)] : [];
   const more = useSubmit(async () => {
@@ -345,11 +434,24 @@ export function History() {
         {t('product.history')}
       </h1>
       <ErrorNote>{error ?? more.error}</ErrorNote>
-      {data?.length === 0 ? <Empty icon={HistoryIcon}>{t('move.none')}</Empty> : <Movements items={items} />}
+      {data?.length === 0 ? <Empty icon={HistoryIcon}>{t('move.none')}</Empty> : <Movements items={items} onReturn={setReturning} />}
       {data?.length === 50 && !ended && (
         <button onClick={more.submit} disabled={more.busy}>
           {t('history.older')}
         </button>
+      )}
+      {returning && (
+        <ReturnDialog
+          sale={returning}
+          onClose={() => setReturning(null)}
+          onDone={() => {
+            // Older pages may hold this sale, so they are read again too.
+            setReturning(null);
+            setOlder([]);
+            setEnded(false);
+            reload();
+          }}
+        />
       )}
     </>
   );

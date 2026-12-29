@@ -2,7 +2,7 @@ import { findBrand } from '../locales/brands.js';
 import { amount, count, refuseDuplicates, requestKey, text } from './check.js';
 import { customerBalance, getCustomer } from './customers.js';
 import { transaction } from './db.js';
-import { CORNERS, FEATURES, NEEDS_CORNER, POSITIONS, TINTS } from './details.js';
+import { CORNERS, FEATURES, NEEDS_CORNER, POSITIONS, TINTS } from '../locales/glass.js';
 import { Problem } from './problem.js';
 import { HOLDING, PRODUCT_FIELDS, STOCK_LEVEL, toProduct, withLocations } from './search.js';
 

@@ -104,6 +104,16 @@ test('a sale keeps its own price and cost when the window changes later', () => 
 
 test('a sale uses the window price unless another is given', () => assert.equal(sell({}).unitPrice, 10000));
 
+test('typing the name of a known customer while selling does not add them twice', () => {
+  const named = (fields) => shop.customerNamed(db, fields).id;
+  assert.equal(named({ name: ' ali ' }), ali.id);
+  assert.equal(named({ name: 'Ali', phone: '07500000000' }), ali.id);
+  const other = named({ name: 'Ali', phone: '0770 111 1111' });
+  assert.notEqual(other, ali.id, 'another phone is another Ali');
+  assert.throws(() => named({ name: 'Ali' }), /more than one/i);
+  assert.notEqual(named({ name: 'Alia' }), ali.id);
+});
+
 test('an unpaid sale needs a customer', () => {
   assert.throws(() => sell({ paid: 4000 }), /customer/i);
   assert.equal(total(), 10);

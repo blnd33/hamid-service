@@ -24,7 +24,7 @@ export function translate(lang, key, values = {}) {
 /** The message for an error code. A `field` value is itself the name of a form field. */
 export function errorMessage(lang, code, values = {}) {
   const field = values.field && translate(lang, `field.${values.field}`);
-  // Amounts travel in hundredths.
-  const amount = values.amount === undefined ? undefined : values.amount / 100;
+  // Amounts travel in hundredths. The website sends them here already written out.
+  const amount = typeof values.amount === 'number' ? values.amount / 100 : values.amount;
   return translate(lang, `error.${code}`, { ...values, field, amount });
 }

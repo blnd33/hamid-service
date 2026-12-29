@@ -5,7 +5,7 @@ import ar from '../locales/ar.js';
 import { BRANDS, findBrand } from '../locales/brands.js';
 import en from '../locales/en.js';
 import { translate } from '../locales/index.js';
-import { CORNERS, FEATURES, POSITIONS, TINTS } from '../server/details.js';
+import { CORNERS, FEATURES, POSITIONS, TINTS } from '../locales/glass.js';
 
 const placeholders = (m) => [...new Set(JSON.stringify(m).match(/\{\w+\}/g))].sort();
 const plain = (s) => s.replace(/[\u2068\u2069]/g, '');

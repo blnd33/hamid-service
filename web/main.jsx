@@ -1,16 +1,21 @@
 import '@fontsource-variable/archivo/wdth.css';
 import '@fontsource-variable/noto-sans-arabic/wdth.css';
 import './styles.css';
-import { History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, User, Users, Warehouse } from 'lucide-react';
+import { Bookmark, ChartColumn, Ellipsis, FileSpreadsheet, History as HistoryIcon, Languages, LayoutDashboard, LogOut, Package, RefreshCw, Settings as SettingsIcon, Truck, User, UserRound, Users, Warehouse } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router';
 import { api } from './api.js';
-import { language, setLanguage, t } from './i18n.js';
+import { Customer, Customers, Reservations } from './customers.jsx';
+import { language, setCurrency, setLanguage, t } from './i18n.js';
+import { Import } from './import.jsx';
 import { InstallButton } from './install.jsx';
+import { Orders } from './orders.jsx';
 import { Dashboard, Employees, History, Inventory, Product, Sections, SignIn } from './pages.jsx';
-import { ErrorNote, GlassIcon } from './parts.jsx';
+import { ErrorNote, GlassIcon, Me } from './parts.jsx';
+import { Reports } from './reports.jsx';
 import { SearchBar } from './SearchBar.jsx';
+import { Settings } from './settings.jsx';
 import { Toasts } from './toasts.jsx';
 
 const Tools = ({ onLanguage }) => (
@@ -20,6 +25,40 @@ const Tools = ({ onLanguage }) => (
       <Languages />
       <span>{language() === 'ar' ? 'English' : 'العربية'}</span>
     </button>
+  </>
+);
+
+/** The pages this person can open. Phones show the first few in the tab bar and the rest under More. */
+const pagesFor = (isOwner) =>
+  [
+    { to: '/', icon: LayoutDashboard, name: t('nav.dashboard'), onPhone: true },
+    { to: '/inventory', icon: Package, name: t('nav.inventory'), onPhone: true },
+    { to: '/customers', icon: UserRound, name: t('nav.customers'), onPhone: true },
+    { to: '/reservations', icon: Bookmark, name: t('nav.reservations') },
+    { to: '/orders', icon: Truck, name: t('nav.orders') },
+    { to: '/sections', icon: Warehouse, name: t('nav.sections') },
+    { to: '/history', icon: HistoryIcon, name: t('nav.history'), onPhone: true },
+    isOwner && { to: '/reports', icon: ChartColumn, name: t('nav.reports') },
+    isOwner && { to: '/employees', icon: Users, name: t('nav.employees') },
+    isOwner && { to: '/settings', icon: SettingsIcon, name: t('nav.settings') },
+  ].filter(Boolean);
+
+const More = ({ pages, isOwner }) => (
+  <>
+    <h1>
+      <Ellipsis />
+      {t('nav.more')}
+    </h1>
+    <ul className="more">
+      {[...pages.filter((p) => !p.onPhone), ...(isOwner ? [{ to: '/import', icon: FileSpreadsheet, name: t('import.title') }] : [])].map(({ to, icon: Icon, name }) => (
+        <li key={to}>
+          <Link to={to}>
+            <Icon />
+            {name}
+          </Link>
+        </li>
+      ))}
+    </ul>
   </>
 );
 
@@ -45,6 +84,7 @@ function App({ onLanguage }) {
     () =>
       api('/session')
         .then((s) => {
+          setCurrency(s.currency);
           setSession(s);
           setError(null);
         })
@@ -79,7 +119,9 @@ function App({ onLanguage }) {
 
   const signOut = () => api('/logout', { method: 'POST' }).then(refresh, (e) => setError(e.message));
   const isOwner = me.role === 'owner';
+  const pages = pagesFor(isOwner);
   return (
+    <Me value={me}>
     <div className="app">
       <aside className="side">
         <Link className="brand" to="/">
@@ -87,28 +129,16 @@ function App({ onLanguage }) {
           <span>Hamid Service</span>
         </Link>
         <nav aria-label={t('nav.main')}>
-          <NavLink to="/" end>
-            <LayoutDashboard />
-            {t('nav.dashboard')}
-          </NavLink>
-          <NavLink to="/inventory">
-            <Package />
-            {t('nav.inventory')}
-          </NavLink>
-          <NavLink to="/sections">
-            <Warehouse />
-            {t('nav.sections')}
-          </NavLink>
-          <NavLink to="/history">
-            <HistoryIcon />
-            {t('nav.history')}
-          </NavLink>
-          {isOwner && (
-            <NavLink to="/employees">
-              <Users />
-              {t('nav.employees')}
+          {pages.map(({ to, icon: Icon, name, onPhone }) => (
+            <NavLink key={to} to={to} end={to === '/'} className={onPhone ? undefined : 'wide-only'}>
+              <Icon />
+              {name}
             </NavLink>
-          )}
+          ))}
+          <NavLink to="/more" className="phone-only">
+            <Ellipsis />
+            {t('nav.more')}
+          </NavLink>
         </nav>
         <div className="account">
           <Tools onLanguage={onLanguage} />
@@ -133,11 +163,24 @@ function App({ onLanguage }) {
           <Route path="/products/:id" element={<Product />} />
           <Route path="/sections" element={<Sections isOwner={isOwner} />} />
           <Route path="/history" element={<History />} />
-          {isOwner && <Route path="/employees" element={<Employees me={me} />} />}
+          <Route path="/customers" element={<Customers />} />
+          <Route path="/customers/:id" element={<Customer />} />
+          <Route path="/reservations" element={<Reservations />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/more" element={<More pages={pages} isOwner={isOwner} />} />
+          {isOwner && (
+            <>
+              <Route path="/employees" element={<Employees me={me} />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/settings" element={<Settings currency={session.currency} onChange={refresh} />} />
+              <Route path="/import" element={<Import />} />
+            </>
+          )}
           <Route path="*" element={<p className="empty">{t('app.noPage')} <Link to="/">{t('app.goHome')}</Link></p>} />
         </Routes>
       </main>
     </div>
+    </Me>
   );
 }
 
