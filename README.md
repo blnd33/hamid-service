@@ -32,9 +32,9 @@ The language button switches between them (in the side menu, or at the top on ph
 
 ## Brands and low stock
 
-More than 130 brands come with their logo. If one is missing, press **Add brand** on the Cars page or while adding a window, and give it a name and a logo (JPEG, PNG, WebP or SVG). It appears on every device and is kept in the stock file, so backups include it. A few brands, such as GAC and Hino, are listed without a logo; press them on the Cars page to add it.
+More than 140 brands come with their logo. If one is missing, press **Add brand** on the Cars page or while adding a window, and give it a name and a logo (JPEG, PNG, WebP or SVG). It appears on every device and is kept in the stock file, so backups include it.
 
-To build a brand in, put its logo in `web/public/brands` as a `.webp` and add it to the list with logos in `locales/brands.js`. Logos are trademarks of their owners, see `web/public/brands/LICENSES.txt`.
+To build a brand in, put its logo in `web/public/brands` as a `.webp` and add it to the list in `locales/brands.js`. Logos are trademarks of their owners, see `web/public/brands/LICENSES.txt`.
 
 A window counts as running low at 2 pieces or fewer. Change `LOW_STOCK` in `server/search.js` for a different number.
 

@@ -401,13 +401,14 @@ test('a brand cannot be added twice, in any language or spelling', () => {
   assert.throws(() => brands.addBrand(db, { name: '---' }), /brand/i);
 });
 
-test('a built-in brand without a logo can be given one, and keeps its names', () => {
-  const gac = brands.addBrand(db, { name: 'gac' });
-  assert.deepEqual([gac.name, gac.nameAr], ['GAC', 'جي ايه سي']);
+test('a logo the shop gave a brand before it had a built-in one stays until it is removed', () => {
+  db.exec("INSERT INTO brands (id, name, name_ar) VALUES (5, 'GAC', 'جي ايه سي')");
   inv.createProduct(db, window({ brand: 'GAC', model: 'GS8' }));
-  assert.ok(brands.setBrandLogo(db, gac.id, logo).logo);
-  assert.throws(() => brands.changeBrand(db, gac.id, { name: 'Gacc' }), /name/i);
-  brands.removeBrand(db, gac.id);
+  assert.equal(brands.changeBrand(db, 5, { name: 'gac' }).name, 'GAC');
+  assert.ok(brands.setBrandLogo(db, 5, logo).logo);
+  assert.throws(() => brands.changeBrand(db, 5, { name: 'Gacc' }), /name/i);
+  assert.throws(() => brands.addBrand(db, { name: 'GAC' }), /already/i);
+  brands.removeBrand(db, 5);
   assert.equal(brands.listAdded(db).length, 0);
 });
 

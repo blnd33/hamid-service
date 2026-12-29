@@ -5,7 +5,7 @@ import { photoType } from './photos.js';
 import { Problem } from './problem.js';
 
 // Brands added in the shop, besides the built-in ones in locales/brands.js.
-// A built-in brand is only here when someone gave it the logo it was missing.
+// A built-in brand is only here when the shop gave it a logo before it came with one.
 
 const USED = 'SELECT brand FROM window_products UNION SELECT brand FROM product_cars UNION SELECT brand FROM car_models';
 
@@ -53,7 +53,7 @@ function readBrand(db, input, id) {
   const nameAr = text(input.nameAr, 'brand', { required: false });
   if (!brandKey(name)) throw new Problem(400, 'required', { field: 'brand' });
   const known = findBrand(name);
-  if (known && !known.logo) return [known.en, known.ar];
+  if (known && id && findAdded(db, name)?.id === id) return [known.en, known.ar];
   for (const n of [name, nameAr]) {
     const other = findAdded(db, n);
     if (findBrand(n) || (other && other.id !== id)) throw new Problem(409, 'brandExists');
@@ -85,7 +85,7 @@ export function changeBrand(db, id, input) {
 export function removeBrand(db, id) {
   transaction(db, () => {
     const { name, used } = getAdded(db, id);
-    // A built-in brand is still known afterwards, and only loses its logo.
+    // A built-in brand is still known afterwards, and shows its own logo again.
     if (used && !findBrand(name)) throw new Problem(409, 'brandInUse');
     db.prepare('DELETE FROM brands WHERE id = ?').run(id);
   });

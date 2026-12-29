@@ -55,9 +55,9 @@ test('brands are recognised in either language', () => {
   assert.equal(findBrand(''), undefined);
 });
 
-test('every brand marked as having a logo has one, and none is unused', () => {
+test('every built-in brand has a logo, and none is unused', () => {
   const files = readdirSync(new URL('../web/public/brands/', import.meta.url)).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
-  assert.deepEqual(BRANDS.filter((b) => b.logo).map((b) => b.key).sort(), files.sort());
+  assert.deepEqual(BRANDS.map((b) => b.key).sort(), files.sort());
 });
 
 test('no two brands share a name', () => {

@@ -1,8 +1,8 @@
 import { normalize } from './normalize.js';
 
 // key, English name, Arabic name, other spellings people type (separated by |).
-// A brand with a logo has web/public/brands/<key>.webp.
-const WITH_LOGO = `
+// Each has its logo in web/public/brands/<key>.webp.
+const LIST = `
 toyota,Toyota,تويوتا
 hyundai,Hyundai,هيونداي,هونداي
 kia,Kia,كيا
@@ -133,8 +133,7 @@ scania,Scania,سكانيا
 man,MAN,مان
 iveco,Iveco,ايفيكو
 daf,DAF,داف
-tatra,Tatra,تاترا`;
-const WITHOUT_LOGO = `
+tatra,Tatra,تاترا
 gac,GAC,جي ايه سي,gac motor|trumpchi
 exeed,Exeed,اكسيد
 tank,Tank,تانك
@@ -148,13 +147,10 @@ hino,Hino,هينو
 freightliner,Freightliner,فريتلاينر,فرايتلاينر
 kamaz,Kamaz,كاماز`;
 
-const read = (list, logo) =>
-  list.trim().split('\n').map((line) => {
-    const [key, en, ar, also = ''] = line.split(',');
-    return { key, en, ar, also: also ? also.split('|') : [], logo: logo ? `/brands/${key}.webp` : null };
-  });
-
-export const BRANDS = [...read(WITH_LOGO, true), ...read(WITHOUT_LOGO, false)];
+export const BRANDS = LIST.trim().split('\n').map((line) => {
+  const [key, en, ar, also = ''] = line.split(',');
+  return { key, en, ar, also: also ? also.split('|') : [], logo: `/brands/${key}.webp` };
+});
 
 /** A name without its spaces, accents and capitals, for comparing. */
 export const brandKey = (name) => normalize(name).replace(/[^\p{L}\p{N}]/gu, '');

@@ -51,7 +51,7 @@ export function BrandDialog({ brand, onClose, onDone }) {
   const src = logo?.url ?? (saved.logo ? findBrand(saved.name)?.logo : null);
   const fixed = brand.used || brand.builtIn;
   return (
-    <Dialog icon={brand.id ? Pencil : Plus} title={brand.id ? t('brand.edit') : brand.builtIn ? t('brand.addLogo') : t('brand.add')} onClose={onClose}>
+    <Dialog icon={brand.id ? Pencil : Plus} title={brand.id ? t('brand.edit') : t('brand.add')} onClose={onClose}>
       <form onSubmit={submit}>
         <label className="car-upload logo-upload">
           <span className={src ? 'car-photo' : 'car-photo none'}>{src ? <img src={src} alt="" /> : <ImagePlus />}</span>
@@ -81,7 +81,7 @@ export function BrandDialog({ brand, onClose, onDone }) {
           </>
         ) : (
           <>
-            <FormButtons busy={busy || (brand.builtIn && !logo)} label={brand.id || brand.builtIn ? t('form.save') : t('brand.add')} onCancel={onClose} />
+            <FormButtons busy={busy} label={brand.id ? t('form.save') : t('brand.add')} onCancel={onClose} />
             {brand.id && (brand.builtIn || !brand.used) && (
               <button type="button" className="quiet-button" onClick={() => setRemoving(true)}>
                 <Trash2 />
@@ -149,7 +149,7 @@ export function BrandPicker({ value, onChange }) {
   );
 }
 
-/** Every brand. The shop's own ones, and built-in ones that came without a logo, can be changed. */
+/** Every brand. Only the shop's own can be changed. */
 export function BrandList({ query }) {
   const { list, added } = useBrands();
   const [editing, setEditing] = useState(null);
@@ -157,9 +157,7 @@ export function BrandList({ query }) {
   const found = list.filter((b) => brandMatches(b, typed));
   const openFor = (b) => {
     const own = added.find((a) => a.name === b.en);
-    const builtIn = !b.key.startsWith('added-');
-    if (own) return () => setEditing({ ...own, builtIn });
-    return b.logo ? null : () => setEditing({ ...NEW_BRAND, name: b.en, nameAr: b.ar, builtIn });
+    return own && (() => setEditing({ ...own, builtIn: !b.key.startsWith('added-') }));
   };
   return (
     <>
@@ -173,7 +171,7 @@ export function BrandList({ query }) {
               <bdi>{b[language()]}</bdi>
               {open && (
                 <span className="quiet">
-                  {b.logo ? <Pencil /> : <ImagePlus />} {b.logo ? t('brand.change') : t('brand.addLogo')}
+                  <Pencil /> {t('brand.change')}
                 </span>
               )}
             </>
