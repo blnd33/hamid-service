@@ -170,6 +170,7 @@ export default {
   'product.year': 'Year',
   'product.window': 'Window',
   'product.code': 'Product code',
+  'product.codeHint': 'Leave it empty and the system makes one for you.',
   'product.variant': 'Variant (optional)',
   'product.variantHint': 'Only if the same car has different windows, like one with a rain sensor.',
   'history.older': 'Show older',

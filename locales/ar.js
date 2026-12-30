@@ -164,6 +164,7 @@ export default {
   'product.year': 'السنة',
   'product.window': 'الزجاج',
   'product.code': 'رمز المنتج',
+  'product.codeHint': 'اتركه فارغًا وسينشئ النظام رمزًا تلقائيًا.',
   'product.variant': 'النوع (اختياري)',
   'product.variantHint': 'فقط إذا كان للسيارة نفسها أكثر من نوع زجاج، مثل زجاج بحساس مطر.',
   'history.older': 'عرض الأقدم',

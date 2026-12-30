@@ -37,7 +37,7 @@ function checkProduct(db, input) {
   const cars = input.cars ?? [];
   if (!Array.isArray(cars) || cars.length > MAX_CARS) throw new Problem(400, 'cars', { max: MAX_CARS });
   return {
-    code: text(input.code, 'code'),
+    code: text(input.code, 'code', { required: false }),
     ...car,
     position: input.position,
     corner: needsCorner ? input.corner : '',
@@ -64,8 +64,10 @@ function findSame(db, product, ignoreId = 0) {
   }
 }
 
+/** A new window without a code gets one made up from the car. */
 function saveProduct(db, id, product) {
   const { cars, ...row } = product;
+  row.code ||= makeCode(db, product);
   if (db.prepare('SELECT 1 FROM window_products WHERE code = ? AND id <> ?').get(row.code, id ?? 0)) throw new Problem(409, 'codeTaken');
   const same = findSame(db, product, id ?? 0);
   if (same) throw new Problem(409, 'productExists', { code: same.code });
@@ -93,18 +95,18 @@ export function updateProduct(db, id, input, { prices = true } = {}) {
   return transaction(db, () => {
     const old = getProduct(db, id, { withCost: true });
     const kept = prices ? { cost: input.cost === undefined ? old.cost : input.cost } : { price: old.price, cost: old.cost };
-    saveProduct(db, id, checkProduct(db, { ...input, ...kept }));
+    const product = checkProduct(db, { ...input, ...kept });
+    saveProduct(db, id, { ...product, code: product.code || old.code });
     return getProduct(db, id);
   });
 }
 
-/** For importing, inside the caller's transaction. Finds the same window or adds it, making up a code if there is none. */
+/** For importing, inside the caller's transaction. Finds the same window or adds it. */
 export function findOrAddProduct(db, input) {
-  const product = checkProduct(db, { ...input, code: input.code || '-' });
-  const sameCode = input.code && db.prepare('SELECT id FROM window_products WHERE code = ?').get(product.code);
+  const product = checkProduct(db, input);
+  const sameCode = product.code && db.prepare('SELECT id FROM window_products WHERE code = ?').get(product.code);
   const same = sameCode || findSame(db, product);
   if (same) return { id: same.id, isNew: false };
-  if (!input.code) product.code = makeCode(db, product);
   return { id: saveProduct(db, null, product), isNew: true };
 }
 

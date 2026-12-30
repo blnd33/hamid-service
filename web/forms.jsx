@@ -279,8 +279,8 @@ export function ProductDialog({ product, onClose, onDone }) {
             </select>
           </Field>
         )}
-        <Field icon={Barcode} label={t('product.code')}>
-          <input required maxLength={80} {...bind('code')} />
+        <Field icon={Barcode} label={t('optional', { label: t('product.code') })} hint={product ? undefined : t('product.codeHint')}>
+          <input maxLength={80} {...bind('code')} />
         </Field>
         {isOwner && (
           <div className="pair">

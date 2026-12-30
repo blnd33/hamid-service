@@ -119,6 +119,19 @@ test('product details are checked', () => {
   assert.throws(() => inv.createProduct(db, { ...ok, position: 'side' }), /type of glass/i);
 });
 
+test('a window added without a code gets one of its own', () => {
+  const window = { brand: 'Kia', model: 'Sportage', year: 2018, yearTo: 2022, position: 'rear' };
+  const first = inv.createProduct(db, window);
+  assert.equal(first.code, 'KIA-SPO-18-22-R');
+  assert.equal(inv.createProduct(db, { ...window, code: '  ', variant: 'Heated' }).code, 'KIA-SPO-18-22-R-2');
+  assert.throws(() => inv.createProduct(db, { ...window, code: '' }), /already exists/);
+});
+
+test('clearing the code while editing keeps the old one', () => {
+  const p = inv.createProduct(db, { code: 'MY-OWN', brand: 'Kia', model: 'Sorento', year: 2020, position: 'rear' });
+  assert.equal(inv.updateProduct(db, p.id, { ...p, code: ' ', year: 2021, yearTo: 2021 }).code, 'MY-OWN');
+});
+
 test('editing a product keeps its stock', () => {
   const edited = inv.updateProduct(db, camry.id, { ...camry, year: 2021, yearTo: 2021 });
   assert.equal(edited.year, 2021);
